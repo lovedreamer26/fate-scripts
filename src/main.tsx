@@ -829,7 +829,7 @@ function App() {
     }}/><FoundryReceiver onImport={refresh}/><FoundryWriter script={script}/><FoundryRunner script={script} inventory={inventory}/></details>
       <details><summary>Общие</summary><p>Язык интерфейса: русский</p><label>Размер шрифта редактора <select value={editorFont} onChange={event=>{setEditorFont(Number(event.target.value));localStorage.setItem("fate-scripts.editor-font",event.target.value);}}>{Array.from({length:19},(_,i)=>i+10).map(size=><option key={size}>{size}</option>)}</select></label></details>
       <details><summary>GitHub</summary><button onClick={()=>{setGithubMode(true);setPage("ready");}}>Открыть источники и поиск GitHub</button></details>
-      <details><summary>О программе</summary><p>Fate Scripts 2.0.0 · Arcane Workshop · Fate &amp; Roll</p><p>Лицензии макросов доступны в карточках готовой библиотеки.</p></details>
+      <details><summary>О программе</summary><p>Fate Scripts 2.0.1 · Arcane Workshop · Fate &amp; Roll</p><p>Лицензии макросов доступны в карточках готовой библиотеки.</p></details>
     </section> : page==="home" ? <section className="workspace workshop-section">
       <h1>Главная</h1>
       <div className="workshop-shortcuts">{workshopSections.slice(1,5).map(([key,label,Icon],index)=><button key={key} onClick={()=>{setPage(key);if(key==="ready")setGithubMode(false);}}><Icon size={26} aria-hidden="true"/><strong>{label}</strong><small>{workshopShortcuts[index]}</small></button>)}</div>

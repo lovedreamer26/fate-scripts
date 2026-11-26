@@ -262,8 +262,50 @@ main { min-width: 0; overflow: hidden; } .catalog > .toolbar { flex-wrap: wrap; 
 .workshop-script-actions { grid-column:1/-1; }
 .workshop-script-actions > button { min-width:0; }
 .workshop-script-list { display:grid; gap:6px; }
-.workshop-settings details { background:var(--panel); border-radius:var(--radius); }
-.workshop-settings details > * { max-width:100%; }
+.workshop-settings > details { flex:none; }
+.workshop-settings details {
+  min-width:0;
+  padding:16px;
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  background:var(--panel);
+}
+.workshop-settings details details { background:var(--canvas); }
+.workshop-settings summary {
+  display:flex;
+  align-items:baseline;
+  gap:8px;
+  color:var(--text);
+  font-weight:600;
+  overflow-wrap:anywhere;
+}
+.workshop-settings summary::before {
+  content:"";
+  flex:0 0 0;
+  border-block:4px solid transparent;
+  border-inline-start:6px solid var(--muted);
+}
+.workshop-settings details[open] > summary::before { transform:rotate(90deg); }
+.workshop-settings details[open]::details-content {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+  padding-top:12px;
+}
+.workshop-settings details > :is(details,p,pre,ul,textarea) {
+  flex:0 0 100%;
+  min-width:0;
+  margin:0;
+}
+.workshop-settings details > details + details { margin-top:4px; }
+.workshop-settings details > :is(button,.file,input,select,label) {
+  max-width:100%;
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+.workshop-settings details > label.file { display:inline-flex; align-items:center; }
+.workshop-settings details p:empty, .workshop-settings details pre:empty { display:none; }
 .workshop-settings pre { white-space:pre-wrap; overflow-wrap:anywhere; }
 .workshop-code-pane:not([hidden]) { display:flex; flex:1; min-height:140px; padding:8px 12px 12px; }
 .workshop-code-pane .code { min-width:0; border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }
