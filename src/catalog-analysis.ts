@@ -2,7 +2,7 @@ import { parse, type Node } from "acorn";
 import { simple } from "acorn-walk";
 import { UnsupportedMacroError } from "./catalog-metadata.ts";
 
-export const analysisVersion = 1;
+export const analysisVersion = 2;
 export type MacroAnalysis = {
   description: string;
   changes: string[];
@@ -10,6 +10,7 @@ export type MacroAnalysis = {
   instructions?: string;
   partial: boolean;
   system?: string;
+  standalone: boolean;
 };
 
 export const defaultCatalogSystem = "dnd5e";
@@ -33,9 +34,11 @@ export function analyzeMacro(code: string): MacroAnalysis {
   const source = code.replace(/^\uFEFF/, "");
   let tree;
   try { tree = parse(source, {ecmaVersion:"latest", sourceType:"script",allowReturnOutsideFunction:true,allowAwaitOutsideFunction:true}); }
-  catch { return {description:"Назначение определено частично. Не удалось разобрать исходный код.",changes:[],requirements:[],partial:true}; }
+  catch { return {description:"Назначение определено частично. Не удалось разобрать исходный код.",changes:[],requirements:[],partial:true,standalone:false}; }
 
   const text = (node: Node) => source.slice(node.start,node.end);
+  let foundryContext = false;
+  let internalModule = false;
   const documents = new Set(["Actor","Token","Item","Scene","ActiveEffect","Combat","ChatMessage","JournalEntry","Wall","Tile","Macro","Playlist","MeasuredTemplate","RollTable"]);
   const documentNames: Record<string,string> = {
     Actor:"персонажи", Token:"токены", Item:"предметы", Scene:"сцены", ActiveEffect:"активные эффекты",
@@ -43,8 +46,13 @@ export function analyzeMacro(code: string): MacroAnalysis {
   };
   const systemRoots = /^(?:game|CONFIG)\.(dnd5e|pf2e|pf1|sfrpg|swade|wfrp4e|coc7)\b/i;
   simple(tree,{
+    ImportExpression(node) {
+      if (node.source.type === "Literal" && typeof node.source.value === "string" &&
+        /^(?:\.{1,2}\/|\/modules\/)/.test(node.source.value)) internalModule = true;
+    },
     MemberExpression(node) {
       const member = text(node);
+      if (/^(?:game|canvas|foundry|ui\.notifications|CONFIG\.(?:[A-Z]|dnd5e|pf[12]))\s*(?:\?\.|\.|\[|$)/.test(member)) foundryContext = true;
       const system = systemRoots.exec(member)?.[1];
       if (system) systems.add(system.toLowerCase());
       if (/^(canvas\.tokens\.controlled|game\.user\.targets)(?:\.|$)/.test(member)) {
@@ -52,6 +60,7 @@ export function analyzeMacro(code: string): MacroAnalysis {
       }
       if (/^game\.user\.character(?:\.|$)/.test(member)) requirements.add("Обращается к персонажу текущего пользователя.");
       if (/^args\s*\[\s*0\s*\]$/.test(member)) requirements.add("Обращается к первому аргументу запуска (args[0]).");
+      if (/^game\.user\.isGM$/.test(member)) requirements.add("Проверяет, есть ли у пользователя права мастера.");
     },
     BinaryExpression(node) {
       const other = text(node.left) === "game.system.id" ? node.right : text(node.right) === "game.system.id" ? node.left : undefined;
@@ -60,8 +69,10 @@ export function analyzeMacro(code: string): MacroAnalysis {
     },
     NewExpression(node) {
       const constructor = text(node.callee);
+      if (["Roll","Dialog","DialogV2"].includes(constructor)) foundryContext = true;
       if (constructor === "Roll") actions.add("Формирует бросок кубиков.");
       if (constructor === "MidiQOL.DamageOnlyWorkflow") {
+        foundryContext = true;
         const kind = node.arguments[3];
         if (kind?.type === "Literal" && kind.value === "healing") {
           actions.add("Передаёт результат в Midi-QOL для лечения.");
@@ -75,6 +86,8 @@ export function analyzeMacro(code: string): MacroAnalysis {
       if (!method) return;
       const args = node.arguments.map(text);
       const receiver = callee.slice(0,-method.length-1);
+      if (/^Hooks\.(?:on|once)$/.test(callee) && /^['"](?:init|setup|ready|i18nInit)['"]$/.test(args[0] ?? "")) internalModule = true;
+      if (documents.has(receiver) || /^(?:fromUuid(?:Sync)?|Ray\.fromArrays|ChatMessage\.create)$/.test(callee)) foundryContext = true;
       if (/^(rollAttack|rollDamage|rollAbilityTest|rollAbilitySave|rollSkill|rollInitiative)$/.test(method)) actions.add("Вызывает игровой бросок.");
       if (method === "applyDamage") { actions.add("Вызывает применение урона или лечения."); changes.add("Очки здоровья могут измениться."); }
       if (method === "heal" && /(?:^|\.)(?:actor|token)\b/i.test(receiver)) { actions.add("Вызывает лечение."); changes.add("Очки здоровья могут измениться."); }
@@ -109,5 +122,6 @@ export function analyzeMacro(code: string): MacroAnalysis {
   return {description:summary.join(" ") || "Назначение определено частично. В коде не обнаружено однозначных игровых действий.",
     changes:[...changes],requirements:[...requirements],partial:!summary.length,
     instructions:needsTokens ? "Для действий с выделенными токенами выберите токены на сцене перед запуском." : undefined,
-    system:systems.size === 1 ? [...systems][0] : undefined};
+    system:systems.size === 1 ? [...systems][0] : undefined,
+    standalone:!internalModule && (foundryContext || summary.length > 0 && requirements.size > 0)};
 }

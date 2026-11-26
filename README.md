@@ -1,5 +1,7 @@
 # Fate Scripts
 
+[Инструкция Arcane Workshop](docs/WORKSHOP_QUICKSTART.md) · [Лицензии и источники библиотеки](docs/WORKSHOP_LIBRARY.md)
+
 Редактор и локальная библиотека JavaScript-макросов для Foundry VTT v14. Интерфейс Arcane Studio входит в экосистему Fate & Roll.
 
 [Установка и подключение Bridge](docs/MVP_QUICKSTART.md)

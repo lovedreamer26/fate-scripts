@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { composeQueries, initialQueue, presets, queueFinished, readQueue, runDiscovery, saveQueue, type DiscoveryQueue } from "./catalog-discovery";
 
 const selectionKey = "catalog.discovery.selection.v1";
+const queryKey = "catalog.discovery.custom-query.v1";
 const icons: Record<string,LucideIcon> = {Backpack,BookOpen,HeartPulse,Map,Scan,ScrollText,Shield,Sparkles,Swords,Users,WandSparkles,Zap};
 
 function lastSelection(): string[] {
@@ -20,7 +21,10 @@ export function CatalogSearchDialog({index, disabled}: {
   const dialog = useRef<HTMLDialogElement>(null);
   const controller = useRef<AbortController | null>(null);
   const [selected,setSelected] = useState(lastSelection);
-  const [custom,setCustom] = useState("");
+  const [custom,setCustom] = useState(()=>{
+    try { return (localStorage.getItem(queryKey) ?? "").slice(0,180); }
+    catch { return ""; }
+  });
   const [queue,setQueue] = useState(readQueue);
   const [running,setRunning] = useState(false);
   const [activity,setActivity] = useState("");
@@ -42,6 +46,12 @@ export function CatalogSearchDialog({index, disabled}: {
     setSelected(next);
     try { localStorage.setItem(selectionKey, JSON.stringify(next)); }
     catch { setNotice("Не удалось сохранить выбранные направления."); }
+  }
+
+  function changeQuery(next: string) {
+    setCustom(next);
+    try { localStorage.setItem(queryKey,next); }
+    catch { setNotice("Не удалось сохранить пользовательский запрос."); }
   }
 
   async function start(saved?: DiscoveryQueue) {
@@ -95,7 +105,7 @@ export function CatalogSearchDialog({index, disabled}: {
             </label>;
           })}
         </div>
-        <label className="discovery-query">Дополнительный запрос<input maxLength={180} disabled={running} value={custom} onChange={event=>setCustom(event.target.value)}/></label>
+        <label className="discovery-query">Дополнительный запрос<input maxLength={180} disabled={running} value={custom} onChange={event=>changeQuery(event.target.value)}/></label>
         <details className="discovery-preview" open>
           <summary>Сформированные запросы ({queries.length})</summary>
           {queries.length ? <ol lang="en">{queries.map(query=><li key={query}>{query}</li>)}</ol> : <p>Выберите направление или введите запрос.</p>}

@@ -55,7 +55,11 @@ nav button { white-space: nowrap; }
   --success: #34D399;
   --text: #EAE8F2;
   --muted: #9C94AF;
-  --line: #383446;
+  --line: #343442;
+  --sidebar: #16161f;
+  --accent-light: #c4b5fd;
+  --warning: #fbbf24;
+  --error: #f87171;
   --radius: 9px;
   color: var(--text);
   background: var(--canvas);
@@ -222,3 +226,44 @@ main { min-width: 0; overflow: hidden; } .catalog > .toolbar { flex-wrap: wrap; 
 .discovery-dialog .discovery-progress p { margin: 6px 0 0; }
 .discovery-dialog .discovery-footer { justify-content: flex-end; padding: 10px 16px; border-top: 1px solid var(--line); }
 .discovery-dialog .discovery-footer button { margin: 0; }
+
+/* Arcane Workshop */
+.studio-sidebar { background: var(--sidebar); }
+.side-nav button > svg { flex: none; color: var(--accent-light); }
+.workshop-create { display:flex; align-items:center; gap:8px; margin-top:12px; }
+.workshop-section { gap: 14px; padding: clamp(14px, 2vw, 26px); }
+.workshop-section h1, .workshop-section-heading h1 { margin:0; font-size:24px; }
+.workshop-section-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:12px; }
+.workshop-section > .workshop-section-heading { padding:0; }
+.workshop-shortcuts, .workshop-home-lists, .workshop-script-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));
+  gap:12px;
+}
+.workshop-shortcuts button, .workshop-home-lists section, .workshop-script-card {
+  min-width:0;
+  padding:14px;
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  background:var(--panel);
+  overflow-wrap:anywhere;
+}
+.workshop-shortcuts button { display:grid; justify-items:start; align-content:start; gap:8px; text-align:start; }
+.workshop-shortcuts svg, .workshop-script-card [aria-pressed="true"] { color:var(--accent-light); }
+.workshop-shortcuts strong { font-size:16px; }
+.workshop-home-lists button { display:block; margin-top:6px; }
+.workshop-collection > :is(input,select,.create-folder) { width:min(100%,420px); }
+.workshop-collection .create-folder { display:grid; grid-template-columns:minmax(0,1fr) auto; }
+.workshop-collection .folder-tree { flex-direction:row; flex-wrap:wrap; }
+.workshop-script-card { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:start; gap:8px; }
+.workshop-script-card > :is(p,small) { grid-column:2/-1; margin:0; }
+.workshop-script-card button { overflow-wrap:anywhere; }
+.workshop-collection-filters, .workshop-script-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.workshop-script-actions { grid-column:1/-1; }
+.workshop-script-actions > button { min-width:0; }
+.workshop-script-list { display:grid; gap:6px; }
+.workshop-settings details { background:var(--panel); border-radius:var(--radius); }
+.workshop-settings details > * { max-width:100%; }
+.workshop-settings pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+.workshop-code-pane:not([hidden]) { display:flex; flex:1; min-height:140px; padding:8px 12px 12px; }
+.workshop-code-pane .code { min-width:0; border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }

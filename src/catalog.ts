@@ -11,9 +11,11 @@ export type CatalogEntry = {
   dependencies?: string[]; inferredCategory?: boolean; updatedAt?: string; documentation?: string;
   enriched?: boolean; unsupported?: boolean; repoLicense?: string;
   analysis?: MacroAnalysis; analyzerVersion?: number; sourceHash?: string; blobSha?: string;
+  codeHash?: string; licenseStatus?: "file" | "repository" | "unknown";
   documentationPaths?: string[]; documentationKey?: string; wiki?: boolean;
   sourceMetadata?: Metadata; documentedMetadata?: Metadata; descriptionSource?: string;
-  rulesEdition?: "2014" | "2024";
+  rulesEdition?: "2014" | "2024" | "both";
+  curatedId?: string; curatedVersion?: number; sourceUrl?: string;
 };
 
 export const bundled: CatalogEntry[] = [{
@@ -30,7 +32,15 @@ const repository = z.object({ default_branch: z.string(), license: z.object({ sp
 const revision = z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/), commit:z.object({committer:z.object({date:z.string()}).nullable()}).optional() });
 const paths = z.object({ truncated: z.boolean(), tree: z.array(z.object({ path: z.string(), type: z.string(), size: z.number().optional(), sha:z.string().optional() })) });
 const maxCodeBytes = 1_000_000;
-const revisionUrl = (entry: CatalogEntry) => `https://github.com/${entry.repo}/blob/${entry.commit}/${encodedPath(entry.path)}`;
+const revisionUrl = (entry: CatalogEntry) => {
+  if (entry.sourceUrl) {
+    try {
+      const url = new URL(entry.sourceUrl);
+      if (url.protocol === "https:" && !url.username && !url.password) return url.href;
+    } catch { /* Use the pinned GitHub URL when the optional URL is invalid. */ }
+  }
+  return `https://github.com/${entry.repo}/blob/${entry.commit}/${encodedPath(entry.path)}`;
+};
 const encodedPath = (path: string) => path.split("/").map(encodeURIComponent).join("/");
 
 export class GitHubRateLimitError extends Error {
@@ -92,18 +102,27 @@ export async function refreshRepository(repo: string, cached?: CatalogEntry[], s
   if (listing.truncated) throw new IncompleteRepositoryError("GitHub вернул неполное дерево. Выберите репозиторий меньшего размера.");
   const docs = listing.tree.filter(file => file.type === "blob" && /\.md$/i.test(file.path) && (file.size ?? Infinity) <= 100_000);
   const documents = new Map(docs.map(file => [file.path.toLowerCase(),file]));
+  const generalDocs = docs.filter(doc=>/^(docs?|wiki)\//i.test(doc.path) && /macro|usage|readme/i.test(doc.path)).slice(0,4);
+  const docsByFilename = new Map<string, string[]>();
+  for (const doc of docs) {
+    const filename = doc.path.split("/").pop()!.toLowerCase();
+    let entries = docsByFilename.get(filename);
+    if (!entries) docsByFilename.set(filename,entries=[]);
+    entries.push(doc.path);
+  }
+  const repoLicense = info.license?.spdx_id === "NOASSERTION" ? undefined : info.license?.spdx_id;
   const oldEntries = new Map(cached?.map(entry=>[entry.path,entry]));
   return {state:next,entries:listing.tree.filter(file => file.type === "blob" && macroCandidate(file.path) &&
     (file.size ?? Infinity) <= maxCodeBytes).map(file => {
     const name = file.path.split("/").pop()!;
     const parent = file.path.includes("/") ? file.path.slice(0,file.path.lastIndexOf("/")+1) : "";
     const stem = name.replace(/\.[^.]+$/,"").toLowerCase();
-    const related = docs.filter(doc=>doc.path.split("/").pop()?.toLowerCase() === stem+".md");
-    const candidates = [parent+stem+".md",parent+"readme.md",parent+"usage.md",parent+"documentation.md","readme.md",
-      ...related.map(doc=>doc.path),...docs.filter(doc=>/^(docs?|wiki)\//i.test(doc.path) && /macro|usage|readme/i.test(doc.path)).slice(0,4).map(doc=>doc.path)];
+    const related = (docsByFilename.get(stem+".md") ?? []).slice(0,3);
+    const candidates = [parent+stem+".md",...related,parent+"readme.md",parent+"usage.md",parent+"documentation.md","readme.md",
+      ...generalDocs.map(doc=>doc.path)];
     const files = [...new Set(candidates.map(path=>documents.get(path.toLowerCase())).filter(item=>item!==undefined))].slice(0,8);
     const documentationPaths = files.map(doc=>doc.path);
-    const documentationKey = JSON.stringify([Boolean(info.has_wiki),...files.map(doc=>[doc.path,doc.sha ?? head.sha])]);
+    const documentationKey = JSON.stringify([Boolean(info.has_wiki),repoLicense,...files.map(doc=>[doc.path,doc.sha ?? head.sha])]);
     const original = {title:name};
     const system = systemFromPath(file.path);
     const old = oldEntries.get(file.path);
@@ -111,12 +130,11 @@ export async function refreshRepository(repo: string, cached?: CatalogEntry[], s
     const metadata = unchanged?.documentationKey === documentationKey ? unchanged : undefined;
     return {
       name, description:"", author:"", license:"Не определена",
-      repoLicense:info.license?.spdx_id === "NOASSERTION" ? undefined : info.license?.spdx_id,
       compatibility:"Не проверена", original, translated:{title:glossaryTitle(name)}, system, inferredSystem:Boolean(system),
       ...classifyMacro(original,file.path), ...metadata,
       code:unchanged?.code, sourceHash:unchanged?.sourceHash, sourceMetadata:unchanged?.sourceMetadata,
       repo,path:file.path,commit:head.sha, updatedAt:head.commit?.committer?.date, documentationPaths, documentationKey,
-      blobSha:file.sha,wiki:info.has_wiki,
+      blobSha:file.sha,wiki:info.has_wiki,repoLicense,
     };
   })};
 }
@@ -137,40 +155,50 @@ function readDocument(url: string) {
 }
 
 export const needsAnalysis = (entry: CatalogEntry) => entry.analyzerVersion !== analysisVersion || !entry.sourceHash;
+export const catalogMacroReady = (entry: CatalogEntry) => !needsAnalysis(entry) && entry.analysis?.standalone === true &&
+  entry.enriched === true && !entry.unsupported && entry.code !== undefined && Boolean(entry.licenseStatus);
+export const catalogCodeIdentity = (entry: CatalogEntry) => entry.codeHash ?? entry.sourceHash;
 const informative = (value?: string) => Boolean(value && (value.match(/\p{L}+/gu)?.length ?? 0) >= 4 &&
   !/^(todo|tbd|no description|description not available|описание не указано)\b/i.test(value.trim()));
+
+async function contentHash(text: string) {
+  const bytes = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(bytes),byte=>byte.toString(16).padStart(2,"0")).join("");
+}
 
 export async function enrichCatalogEntry(entry: CatalogEntry, force = false): Promise<CatalogEntry> {
   if (!force && !needsAnalysis(entry)) return entry;
   const raw = entry.code ?? await readText(`https://raw.githubusercontent.com/${entry.repo}/${entry.commit}/${encodedPath(entry.path)}`,maxCodeBytes);
-  const bytes = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(raw));
-  const sourceHash = entry.sourceHash ?? Array.from(new Uint8Array(bytes),byte=>byte.toString(16).padStart(2,"0")).join("");
+  const sourceHash = entry.sourceHash ?? await contentHash(raw);
   let code: string, metadata: Metadata, analysis: MacroAnalysis;
   try {
     ({code,metadata} = entry.code !== undefined && /\.json$/i.test(entry.path)
       ? {code:raw,metadata:entry.sourceMetadata ?? entry.original ?? {}}
       : macroFile(raw,entry.path));
     analysis = analyzeMacro(code);
+    if (!analysis.standalone) throw new UnsupportedMacroError("Файл не подтверждён как самостоятельный макрос Foundry.");
   } catch (error) {
     if (!(error instanceof UnsupportedMacroError) && !(error instanceof SyntaxError && /\.json$/i.test(entry.path))) throw error;
     return {...entry, code:undefined, enriched:false, unsupported:true, sourceHash, analyzerVersion:analysisVersion};
   }
   const filename = entry.path.split("/").pop()!;
+  const stem = filename.replace(/\.[^.]+$/,"");
+  const macroDoc = (path: string) => path.split("/").pop()?.toLowerCase() === stem.toLowerCase()+".md";
   let documented = entry.documentedMetadata;
   let descriptionSource = entry.descriptionSource;
+  const hasSourceDescription = informative(metadata.description);
   if (!documented) {
     documented = {};
-    if (!informative(metadata.description)) {
       const files = entry.documentationPaths ?? [entry.documentation ?? "README.md"];
       const wiki = `https://raw.githubusercontent.com/wiki/${entry.repo}/`;
-      const urls = files.map(path=>[path,`https://raw.githubusercontent.com/${entry.repo}/${entry.commit}/${encodedPath(path)}`]);
-      if (entry.wiki) urls.push(["Wiki: Home",wiki+"Home.md"]);
+      const candidates = hasSourceDescription ? files.filter(macroDoc) : files;
+      const urls = candidates.map(path=>[path,`https://raw.githubusercontent.com/${entry.repo}/${entry.commit}/${encodedPath(path)}`]);
+      if (entry.wiki && !hasSourceDescription) urls.push(["Wiki: Home",wiki+"Home.md"]);
       for (const [path,url] of urls) {
         const document = await readDocument(url);
         if (path === "Wiki: Home" && document) urls.push(["Wiki: "+filename,
           wiki+encodeURIComponent(filename.replace(/\.[^.]+$/,"").replace(/[ _]/g,"-"))+".md"]);
-        const sidecar = path.startsWith("Wiki: ") && path !== "Wiki: Home" ||
-          path.split("/").pop()?.toLowerCase() === filename.replace(/\.[^.]+$/,".md").toLowerCase();
+        const sidecar = path.startsWith("Wiki: ") && path !== "Wiki: Home" || macroDoc(path);
         const found = documentMetadata(document,[filename,metadata.title ?? entry.name],sidecar);
         if (/^readme\.md$/i.test(path) && !/\b(?:pathfinder|pf2e|pf1|swade|sfrpg|coc7|wfrp4e)\b/i.test(document) &&
           /macros?\s+(?:written\s+)?for\s+(?:5e\s+d\s*&\s*d|d\s*&\s*d\s*5e|dnd5e)\b/i.test(document.slice(0,2000))) found.system ??= "dnd5e";
@@ -181,11 +209,13 @@ export async function enrichCatalogEntry(entry: CatalogEntry, force = false): Pr
           break;
         }
       }
-    }
   }
   const original = {...documented,...Object.fromEntries(Object.entries(metadata).filter(([,v])=>v !== undefined))} as Metadata;
-  if (informative(metadata.description)) descriptionSource = "Комментарии или поля исходника";
-  else if (informative(documented.description)) original.description = documented.description;
+  if (informative(documented.description) && (!hasSourceDescription || descriptionSource && macroDoc(descriptionSource))) {
+    original.description = documented.description;
+  } else if (hasSourceDescription) {
+    descriptionSource = "Комментарии или поля исходника";
+  }
   const description = informative(original.description) ? original.description! : analysis.description;
   const name = original.title || entry.name;
   const declaredDate = original.updated?.match(/^\d{4}-\d{2}-\d{2}$/)?.[0];
@@ -193,12 +223,15 @@ export async function enrichCatalogEntry(entry: CatalogEntry, force = false): Pr
   const evidence = new Set([declaredSystem,systemFromPath(entry.path),analysis.system].filter(Boolean));
   const system = evidence.size === 1 ? [...evidence][0] : undefined;
   const edition = original.system?.match(/\b(2014|2024)\b/)?.[1] ?? entry.path.match(/(?:^|\/)(2014|2024)(?:\/|$)/)?.[1];
+  const declaredLicense = original.license?.trim();
+  const licenseStatus = declaredLicense ? "file" : entry.repoLicense ? "repository" : "unknown";
   return {...entry, code, enriched:true, original:{...original,title:name}, name,
     description, author:original.author ?? "", license:original.license ?? "Не определена",
     compatibility:original.versions ? `Заявлено автором: ${original.versions}. Совместимость с v14 не проверена.` : "Не проверена",
     system, inferredSystem:!declaredSystem && Boolean(system), ...classifyMacro(original,entry.path,code),
     translated:{title:glossaryTitle(name)}, updatedAt:declaredDate ?? entry.updatedAt,
-    analysis, analyzerVersion:analysisVersion, sourceHash, sourceMetadata:metadata, documentedMetadata:documented,
+    analysis, analyzerVersion:analysisVersion, sourceHash, codeHash:raw === code && entry.code === undefined ? sourceHash : await contentHash(code),
+    licenseStatus, sourceMetadata:metadata, documentedMetadata:documented,
     descriptionSource:informative(original.description) ? descriptionSource : undefined, unsupported:false,
     rulesEdition:system === "dnd5e" && (edition === "2014" || edition === "2024") ? edition : undefined,
   };

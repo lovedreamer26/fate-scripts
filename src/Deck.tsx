@@ -11,6 +11,15 @@ const dependencyWarnings: Record<string,string> = {
 };
 type SavedDeck={revision:number;payload:unknown};
 const parseDeck=(payload:unknown)=>readDeck({getItem:()=>JSON.stringify(payload)});
+export async function addToLaunchDeck(script: Entry) {
+ const saved=await invoke<SavedDeck|null>("load_deck");
+ const config=saved ? parseDeck(saved.payload) : readDeck(localStorage);
+ if(config.tabs.some(tab=>tab.buttons.some(button=>button.scriptId===script.id))) return false;
+ const [first,...rest]=config.tabs;
+ const payload={...config,tabs:[{...first,buttons:[...first.buttons,{id:crypto.randomUUID(),scriptId:script.id,name:script.name,image:""}]},...rest]};
+ await invoke("save_deck",{revision:saved?.revision ?? 0,payload});
+ return true;
+}
 export function Deck({scripts,onSelect}:{scripts:Entry[];onSelect:(id:string)=>void}){
  const [error,setError]=useState('');
  const live=useLiveBridge();

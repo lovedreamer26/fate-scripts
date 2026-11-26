@@ -1,4 +1,4 @@
-import { Swords, Sparkles, Users, WandSparkles, Map as MapIcon, Scan, Backpack, Shield, Settings2, ScrollText, type LucideIcon } from "lucide-react";
+import { House, LibraryBig, BookOpen, CodeXml, Grid2X2, Star, Settings, Plus, Swords, Sparkles, Users, WandSparkles, Map as MapIcon, Scan, Backpack, Shield, Settings2, ScrollText, type LucideIcon } from "lucide-react";
 import { categories as macroCategories, classifyMacro, glossaryTitle, macroCandidate, systemFromPath, translationKey, UnsupportedMacroError, type Category, type Translation } from "./catalog-metadata";
 import { parse } from "acorn";
 import foundryMacroTypes from "./foundry-macro-globals.txt?raw";
@@ -6,7 +6,7 @@ import {LibraryBackup} from './LibraryBackup';
 import {RunConsole} from './RunConsole';
 import {LiveBridge,stateLabel,useLiveBridge} from './LiveBridge';
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Deck } from "./Deck";
+import { addToLaunchDeck, Deck } from "./Deck";
 import { worldMatches } from "./deck-tools.mjs";
 import { readCatalog, replaceRepository, dependencyIds } from "./catalog-cache.mjs";
 import { repositoryName, filterCatalog, dependencyStatus, type ModuleSnapshot } from "./catalog-tools.mjs";
@@ -18,9 +18,11 @@ import EditorWorker from "monaco-editor/editor/editor.worker.js?worker";
 import JsWorker from "monaco-editor/language/typescript/ts.worker.js?worker";
 import { formatScriptText, parseScriptText } from "./fate-script-text.mjs";
 import { detectDependencies } from "./dependencies";
-import { bundled, catalogSourceUrl, enrichCatalogEntry, GitHubRateLimitError, markSourceChecked, needsAnalysis, refreshRepository, sourceCheckedAt, type CatalogEntry } from "./catalog";
+import { bundled, catalogCodeIdentity, catalogMacroReady, catalogSourceUrl, enrichCatalogEntry, GitHubRateLimitError, markSourceChecked, needsAnalysis, refreshRepository, sourceCheckedAt, type CatalogEntry } from "./catalog";
+import { installWorkshopPackage, readWorkshopLibrary, workshopLibrary } from "./workshop-library";
 import { catalogSystems, defaultCatalogSystem, normalizeSystem } from "./catalog-analysis";
 import { CatalogSearchDialog } from "./catalog-search-dialog";
+import { catalogTranslationLimit, catalogTranslationPackage, parseCatalogTranslationPackage } from "./catalog-translations";
 import { folderPath, folderTree, inFolder, redactSecrets, sameJsonValue } from "./library-tools.mjs";
 import { scriptExport } from "./script-export";
 import "./style.css";
@@ -285,7 +287,7 @@ function SendToFoundry({script, unsaved}: {script: Script; unsaved: boolean}) {
     setSubmitting(true);
     setError("");
     try {
-      await invoke("live_enqueue", {scriptId: script.id, runId: crypto.randomUUID(), write: {linked: true}});
+      await enqueueWrite(script.id);
     } catch (error) {
       setError(report(error));
     } finally {
@@ -301,6 +303,22 @@ function SendToFoundry({script, unsaved}: {script: Script; unsaved: boolean}) {
     {error && <span role="status">{error}</span>}
     {result && <span role="status">{result === "written" ? "Макрос записан" : stateLabel[result] ?? result}{own?.result?.error && ` · ${own.result.error}`}</span>}
   </>;
+}
+
+const enqueueWrite = (scriptId: string) => invoke("live_enqueue",{scriptId,runId:crypto.randomUUID(),write:{linked:true}});
+
+type WorkshopPage = "home" | "collection" | "ready" | "editor" | "deck" | "settings";
+const workshopSections = [
+  ["home","Главная",House], ["collection","Моя коллекция",LibraryBig], ["ready","Готовые макросы",BookOpen],
+  ["editor","Мастерская",CodeXml], ["deck","Панель запуска",Grid2X2], ["settings","Настройки",Settings],
+] as const;
+const workshopShortcuts = ["Все сохранённые макросы и папки", "Подготовленные макросы для игры", "Создание и редактирование JavaScript", "Макросы под рукой во время игры"];
+
+function storedIds(key: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : [];
+  } catch { return []; }
 }
 
 function App() {
@@ -350,8 +368,32 @@ function App() {
   const [editorRevision, setEditorRevision] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
   const [requirements, setRequirements] = useState("");
-  const [catalog, setCatalog] = useState(false);
-  const [deck,setDeck]=useState(false);
+  const [page,setPage]=useState<WorkshopPage>("home");
+  const catalog = page === "ready";
+  const deck = page === "deck";
+  const [githubMode,setGithubMode]=useState(false);
+  const [curated,setCurated]=useState<CatalogEntry[]>(workshopLibrary);
+  useEffect(()=>{ void Promise.resolve(readWorkshopLibrary()).then(setCurated).catch(error=>setMessage(report(error))); },[]);
+  const [favorites,setFavorites]=useState(()=>storedIds("workshop.favorites"));
+  const [recent,setRecent]=useState(()=>storedIds("workshop.recent"));
+  const [recentSent,setRecentSent]=useState<string[]>([]);
+  useEffect(()=>{
+    if(page!=="home")return;
+    let active=true;
+    void invoke<{name?:string;status:string;result?:{status:string}}[]>("list_run_reports").then(rows=>{
+      if(active)setRecentSent([...new Set(rows.filter(row=>row.result?.status==="written"||row.status==="written").flatMap(row=>row.name ? [row.name] : []))].slice(0,5));
+    }).catch(()=>{});
+    return ()=>{active=false;};
+  },[page]);
+  const [collectionList,setCollectionList]=useState(false);
+  const [collectionSort,setCollectionSort]=useState("name");
+  const [favoritesOnly,setFavoritesOnly]=useState(false);
+  const [editorTab,setEditorTab]=useState<"code"|"description"|"dependencies"|"history">("code");
+  const toggleFavorite=(scriptId: string)=>setFavorites(previous=>{
+    const next=previous.includes(scriptId) ? previous.filter(id=>id!==scriptId) : [...previous,scriptId];
+    localStorage.setItem("workshop.favorites",JSON.stringify(next));
+    return next;
+  });
   const [deckScript,setDeckScript]=useState("");
   const [repository, setRepository] = useState("thejoester/foundryvtt-macros");
   const [online, setOnline] = useState<CatalogEntry[]>([]);
@@ -392,8 +434,15 @@ function App() {
       translated,
     };
   };
-  const allCatalog=[...bundled,...online.filter(entry=>!entry.unsupported && macroCandidate(entry.path) &&
-    !bundled.some(item=>item.repo===entry.repo && item.path===entry.path && item.commit===entry.commit))].map(localized);
+  const catalogKeys = new Set(curated.map(catalogCodeIdentity));
+  const allCatalog=(githubMode ? [...bundled,...online.filter(entry=>catalogMacroReady(entry) && macroCandidate(entry.path))]
+    .filter(entry=>{
+      const key=catalogCodeIdentity(entry);
+      if (!key) return true;
+      if (catalogKeys.has(key)) return false;
+      catalogKeys.add(key);
+      return true;
+    }) : curated).map(localized);
   const visibleCatalog = filterCatalog(allCatalog,catalogQuery,catalogRepo,catalogLicense)
     .filter(entry=>(!catalogSystem || (entry.system ?? "-")===catalogSystem) &&
       (!catalogCategory || entry.category===catalogCategory))
@@ -482,8 +531,8 @@ function App() {
     }
   }
   useEffect(()=>{
-    if (catalog && catalogLoaded && !catalogBusy) void analyzeCatalog();
-  },[catalog,catalogLoaded,catalogBusy,online]);
+    if (catalog && githubMode && catalogLoaded && !catalogBusy) void analyzeCatalog();
+  },[catalog,githubMode,catalogLoaded,catalogBusy,online]);
   async function indexDiscoveredRepository(found: string, signal: AbortSignal) {
     const current = catalogCache.current;
     const existing = current.sources.find(source=>source.toLowerCase()===found.toLowerCase());
@@ -517,10 +566,10 @@ function App() {
     setCatalogTab("metadata"); setPreviewed(entry); setCatalogError(""); setCatalogBusy(true);
     if (!importDirect) macroDialog.current?.showModal();
     try {
-      const next = await enrichCatalogEntry(entry);
+      const next = entry.curatedId ? entry : await enrichCatalogEntry(entry);
       await storeAnalysis(next);
       if (next.unsupported) throw new UnsupportedMacroError("Файл исключён: это не самостоятельный макрос Foundry.");
-      if (importDirect) importMacro(next);
+      if (importDirect) await importMacro(next);
       else setPreviewed(next);
     } catch(error) {
       setCatalogError(report(error));
@@ -528,14 +577,21 @@ function App() {
     finally {openingMacro.current=false;setCatalogBusy(false);}
   }
 
-  function importMacro(entry: CatalogEntry) {
+  async function importMacro(entry: CatalogEntry, send = false) {
     if (entry.code === undefined || !entry.enriched) return;
+    if (send && connection.status !== "connected") return;
     if (!confirm(`Импортировать независимую копию? Лицензия файла: ${entry.license}. Совместимость с Foundry v14 не подтверждена.`)) return;
     const {code,...provenance}=localized(entry);
-    open({...fresh(provenance.translated?.title || entry.name,code),description:provenance.translated?.description || entry.description,
-      category:entry.category ?? "",provenance,world,folder:folder ?? ""});
+    const previous=send ? scripts.find(script=>script.world===world && script.code===code &&
+      script.provenance?.repo===entry.repo && script.provenance?.path===entry.path) : undefined;
+    const copy = previous ?? {...fresh(provenance.translated?.title || entry.name,code),description:provenance.translated?.description || entry.description,
+      category:entry.category ?? "",provenance,world,folder:folder ?? "",
+      ...(entry.dependencies?.length ? {dependencies:entry.dependencies.join(", ")} : {})};
+    if (!previous && !await save(copy,"Импорт из каталога")) return;
+    open(copy);
     macroDialog.current?.close();
-    setCatalog(false);
+    if (send) try { await enqueueWrite(copy.id); }
+    catch(error) {setMessage(report(error));}
   }
 
   useEffect(()=>{let active=true; const timer=window.setInterval(()=>{void invoke<ModuleSnapshot | null>("bridge_module_inventory").then(snapshot=>{if(active) setInventory(snapshot);}).catch(()=>{});},1500);return()=>{active=false;window.clearInterval(timer);};},[]);
@@ -553,7 +609,9 @@ function App() {
   const dirty = (tab: Script) => !sameJsonValue(tab,scripts.find(saved=>saved.id===tab.id));
   const query = search.trim().toLocaleLowerCase("ru");
   const visible = scripts.filter((entry) => (world === entry.world || (!entry.world && folder === null)) && inFolder(entry, folder) && (!category || entry.category === category) &&
-    [entry.name, entry.folder, entry.category, entry.tags, entry.description].some((value) => value.toLocaleLowerCase("ru").includes(query)));
+    (!favoritesOnly || favorites.includes(entry.id)) &&
+    [entry.name, entry.folder, entry.category, entry.tags, entry.description].some((value) => value.toLocaleLowerCase("ru").includes(query)))
+    .sort((a,b)=>collectionSort==="category" ? a.category.localeCompare(b.category,"ru") || a.name.localeCompare(b.name,"ru") : a.name.localeCompare(b.name,"ru"));
   const worlds = [...new Set([...scripts, ...storedFolders].map((entry) => entry.world).filter(Boolean))];
   const folders = folderTree([...scripts, ...storedFolders.map(f => ({world: f.world, folder: f.path}))], world);
   const categories = [...new Set(scripts.map(entry => entry.category).filter(Boolean))].sort();
@@ -565,6 +623,13 @@ function App() {
   useEffect(() => { void refresh().catch((error) => setMessage(report(error))); }, []);
 
   function open(entry: Script) {
+    setPage("editor");
+    setEditorTab("code");
+    setRecent(previous=>{
+      const next=[entry.id,...previous.filter(id=>id!==entry.id)].slice(0,20);
+      localStorage.setItem("workshop.recent",JSON.stringify(next));
+      return next;
+    });
     setTabs((previous) => previous.some((tab) => tab.id === entry.id) ? previous : [...previous, entry]);
     setId(entry.id);
     resetHistory();
@@ -574,7 +639,7 @@ function App() {
     setTabs((previous) => previous.map((tab) => tab.id === entry.id ? entry : tab));
   }
   async function save(entry: Script, source = "Редактор", closeReview = false) {
-    if (saving.current) return;
+    if (saving.current) return false;
     saving.current = true;
     try {
       const original = entry;
@@ -590,8 +655,23 @@ function App() {
       await refresh();
       if (history?.scriptId === entry.id) await loadHistory(entry.id);
       setMessage("Сохранено");
-    } catch (error) { setMessage(report(error)); }
+      return true;
+    } catch (error) { setMessage(report(error)); return false; }
     finally { saving.current = false; }
+  }
+  async function runSavedScript(entry: Script) {
+    if (connection.status!=="connected" || dirty(entry)) return;
+    if (!worldMatches(entry.world,connection.origin ?? "",connection.worldId ?? "")) {
+      setMessage("Скрипт принадлежит другому миру или серверу."); return;
+    }
+    try {
+      let inferred: string[] = [];
+      try { inferred=detectDependencies(entry.code); } catch { /* Foundry reports syntax errors. */ }
+      const modules = dependencyStatus([...dependencyIds(entry.dependencies ?? ""),...inferred],inventory,connection.origin ?? "",connection.worldId ?? "");
+      const missing = modules.filter(module=>module.status!=="active").map(module=>module.id);
+      if (missing.length && !confirm(`Требуется проверить модули: ${missing.join(", ")}. Запустить макрос?`)) return;
+      await invoke("live_enqueue",{scriptId:entry.id,runId:crypto.randomUUID(),write:null});
+    } catch(error) {setMessage(report(error));}
   }
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
@@ -694,17 +774,29 @@ function App() {
         <span className="connection-dot" aria-hidden="true"/><strong>Foundry</strong>
         <span>{stateLabel[connection.status] ?? connection.status}{connection.worldId && ` · ${connection.worldId}`}</span>
       </div>
+      <button aria-label="Настройки" onClick={()=>setPage("settings")}><Settings size={18} aria-hidden="true"/></button>
     </header>
     <aside className="studio-sidebar">
       <div className="side-nav" role="navigation" aria-label="Разделы Fate Scripts">
-        <button className="primary" onClick={() => { setDeck(false); setCatalog(false); open({ ...fresh(), world, folder: folder ?? "" }); }}><span aria-hidden="true">＋</span>Новый скрипт</button>
-        <button aria-pressed={!deck && !catalog} onClick={() => {setDeck(false);setCatalog(false)}}><span aria-hidden="true">▤</span>Библиотека</button>
-        <button aria-pressed={catalog} onClick={() => {setDeck(false);setCatalog(!catalog)}}><span aria-hidden="true">◇</span>Каталог GitHub</button>
-        <button aria-pressed={deck} onClick={() => {setDeck(!deck);setCatalog(false)}}><span aria-hidden="true">▦</span>Панель запуска</button>
-        <button onClick={()=>void invoke("open_deck_window").catch(e=>setMessage(report(e)))}><span aria-hidden="true">↗</span>Отдельное окно</button>
+        {workshopSections.map(([key,label,Icon])=><button key={key} aria-pressed={page===key} onClick={()=>{setPage(key);if(key==="ready")setGithubMode(false);}}><Icon size={18} aria-hidden="true"/>{label}</button>)}
       </div>
-      <details className="technical"><summary>Foundry и настройки</summary>
+      <button className="primary workshop-create" onClick={()=>open({...fresh(),world,folder:folder ?? ""})}><Plus size={18} aria-hidden="true"/>Новый скрипт</button>
+    </aside>
+    {page==="settings" ? <section className="workspace workshop-section workshop-settings">
+      <h1>Настройки</h1>
+      <details open><summary>Foundry VTT</summary>
       <LiveBridge/>
+      </details><details open><summary>Библиотека</summary>
+      <label className="file">Обновить пакет Fate &amp; Roll<input type="file" accept=".json,application/json" onChange={async event=>{
+        const file=event.currentTarget.files?.[0];event.currentTarget.value="";
+        if(!file)return;
+        try {
+          if(file.size>8_000_000)throw Error("Пакет больше 8 МБ.");
+          const next=await installWorkshopPackage(await file.text());
+          setCurated(next);
+          setMessage(`Библиотека обновлена · ${next.length} макросов`);
+        } catch(error) {setMessage(report(error));}
+      }}/></label>
       <label className="file">Импорт снимка Foundry<input type="file" accept=".json" onChange={async event => {
         const file = event.currentTarget.files?.[0]; event.currentTarget.value = "";
         if (!file) return;
@@ -727,33 +819,58 @@ function App() {
           }
         } catch (error) { setMessage(report(error)); }
       }} /></label>
+      <LibraryBackup/></details><details><summary>Диагностика и журнал</summary>
       <RunConsole onPrepare={context => {
       if (!script) { setMessage("Откройте скрипт, для которого нужен отчёт."); return; }
-      setDeck(false);
-      setCatalog(false);
+      setPage("editor");
       setDiagnosticContext(context);
       setOutgoing("");
       setExchange(true);
-    }}/><LibraryBackup/><FoundryReceiver onImport={refresh}/><FoundryWriter script={script}/><FoundryRunner script={script} inventory={inventory}/></details><h2>Мои скрипты</h2>
+    }}/><FoundryReceiver onImport={refresh}/><FoundryWriter script={script}/><FoundryRunner script={script} inventory={inventory}/></details>
+      <details><summary>Общие</summary><p>Язык интерфейса: русский</p><label>Размер шрифта редактора <select value={editorFont} onChange={event=>{setEditorFont(Number(event.target.value));localStorage.setItem("fate-scripts.editor-font",event.target.value);}}>{Array.from({length:19},(_,i)=>i+10).map(size=><option key={size}>{size}</option>)}</select></label></details>
+      <details><summary>GitHub</summary><button onClick={()=>{setGithubMode(true);setPage("ready");}}>Открыть источники и поиск GitHub</button></details>
+      <details><summary>О программе</summary><p>Fate Scripts 2.0.0 · Arcane Workshop · Fate &amp; Roll</p><p>Лицензии макросов доступны в карточках готовой библиотеки.</p></details>
+    </section> : page==="home" ? <section className="workspace workshop-section">
+      <h1>Главная</h1>
+      <div className="workshop-shortcuts">{workshopSections.slice(1,5).map(([key,label,Icon],index)=><button key={key} onClick={()=>{setPage(key);if(key==="ready")setGithubMode(false);}}><Icon size={26} aria-hidden="true"/><strong>{label}</strong><small>{workshopShortcuts[index]}</small></button>)}</div>
+      <div className="workshop-home-lists">
+        {([["Недавно открытые",recent],["Избранное",favorites]] as const).map(([label,ids])=><section key={label}><h2>{label}</h2>
+          {ids.flatMap(id=>scripts.filter(entry=>entry.id===id)).slice(0,5).map(entry=><button key={entry.id} onClick={()=>open(entry)}>{entry.name}</button>)}
+          {!ids.some(id=>scripts.some(entry=>entry.id===id)) && <p>Создайте макрос или добавьте его из готовой библиотеки.</p>}
+        </section>)}
+        <section><h2>Последние отправленные в Foundry</h2>{recentSent.length ? <ul>{recentSent.map(name=><li key={name}>{name}</li>)}</ul> : <p>Отправленные макросы появятся здесь после подтверждения GM.</p>}</section>
+      </div>
+    </section> : page==="collection" ? <section className="workspace workshop-section workshop-collection">
+      <div className="workshop-section-heading"><h1>Моя коллекция</h1><button onClick={()=>setCollectionList(!collectionList)}>{collectionList ? "Карточки" : "Компактный список"}</button></div>
       <input placeholder="Поиск по библиотеке" aria-label="Поиск по библиотеке" value={search} onChange={(event) => {setSearch(event.target.value); setSelected([]);}} />
       <select aria-label="Мир" value={world} onChange={(event) => { setWorld(event.target.value); setFolder(null); setSelected([]); }}>
         <option value="">Общие скрипты</option>{worlds.map((value) => <option key={value}>{value}</option>)}
       </select>
       <select aria-label="Категория" value={category} onChange={event => {setCategory(event.target.value); setSelected([]);}}><option value="">Все категории</option>{categories.map(value => <option key={value}>{value}</option>)}</select>
+      <div className="workshop-collection-filters"><select aria-label="Сортировка коллекции" value={collectionSort} onChange={event=>setCollectionSort(event.target.value)}><option value="name">По названию</option><option value="category">По категории</option></select>
+        <label><input type="checkbox" checked={favoritesOnly} onChange={event=>{setFavoritesOnly(event.target.checked);setSelected([]);}}/> Только избранное</label></div>
       <div className="row create-folder"><input aria-label="Имя новой папки" placeholder="Новая папка" value={newFolder} onChange={e => setNewFolder(e.target.value)} /><button disabled={!newFolder.trim()} onClick={async () => {
         try { const path = folderPath([folder, newFolder].filter(Boolean).join("/")); await invoke("create_folder", {world, path}); await refresh(); setFolder(path); setNewFolder(""); setSelected([]); } catch (error) { setMessage(report(error)); }
       }}>Создать</button></div>
       <div className="row"><button disabled={!folder} onClick={() => void changeFolder(false)}>Переименовать / переместить</button><button disabled={!folder} onClick={() => void changeFolder(true)}>Удалить пустую папку</button></div>
       <div className="folder-tree"><button aria-current={folder === null} onClick={() => {setFolder(null); setSelected([]);}}>Все папки</button><button {...folderDrop("")} aria-current={folder === ""} onClick={() => {setFolder(""); setSelected([]);}}>Без папки</button>{folders.map(path => <button {...folderDrop(path)} key={path} aria-current={folder === path} style={{paddingInlineStart: 12 + 9 * Math.min(8, path.split('/').length - 1)}} onClick={() => {setFolder(path); setSelected([]);}}>{path.split('/').slice(-1)[0]}</button>)}</div>
-      {visible.map((entry) => <div className="row" key={entry.id}>
+      <div className={collectionList ? "workshop-script-list" : "workshop-script-grid"}>{visible.map((entry) => <div className="workshop-script-card" key={entry.id}>
         <input type="checkbox" aria-label={`Выбрать ${entry.name}`} checked={selected.includes(entry.id)}
           onChange={(event) => setSelected(event.target.checked ? [...selected, entry.id] : selected.filter((item) => item !== entry.id))} />
         <button draggable onDragStart={event => {
           draggedScripts.current = selected.includes(entry.id) ? selected : [entry.id];
           event.dataTransfer.effectAllowed = "move";
           event.dataTransfer.setData("application/x-fate-scripts", entry.id);
-        }} onDragEnd={() => { draggedScripts.current = []; }} aria-current={id === entry.id} onClick={() => { setDeck(false); setCatalog(false); open(entry); }}>{entry.name}<small>{entry.folder}</small></button>
-      </div>)}
+        }} onDragEnd={() => { draggedScripts.current = []; }} aria-current={id === entry.id} onClick={() => open(entry)}>{entry.name}<small>{entry.folder}</small></button>
+        <button aria-label={favorites.includes(entry.id) ? "Убрать из избранного" : "В избранное"} aria-pressed={favorites.includes(entry.id)} onClick={()=>toggleFavorite(entry.id)}><Star size={16} fill={favorites.includes(entry.id)?"currentColor":"none"} /></button>
+        {!collectionList && <><p>{entry.description || "Без описания"}</p><small>{entry.category || "Прочее"} · {systemName(entry.provenance?.system)}</small></>}
+        <div className="workshop-script-actions">
+          <SendToFoundry script={entry} unsaved={false}/>
+          <button disabled={connection.status!=="connected"} onClick={()=>void runSavedScript(entry)}>Запустить</button>
+          <button onClick={()=>void addToLaunchDeck(entry).then(added=>setMessage(added?"Добавлено на панель запуска":"Макрос уже на панели запуска")).catch(error=>setMessage(report(error)))}>Добавить на панель запуска</button>
+        </div>
+      </div>)}</div>
+      {!visible.length && <p>Здесь появятся сохранённые макросы. Создайте новый скрипт или откройте готовую библиотеку.</p>}
       {visible.length > 0 && <button onClick={() => setSelected(visible.map(entry => entry.id))}>Выбрать видимые</button>}
       {selected.length > 0 && <div className="toolbar">
         <button onClick={() => {
@@ -769,11 +886,12 @@ function App() {
         <button onClick={() => void removeSelected()}>Удалить выбранные ({selected.length})</button>
         <button onClick={() => setSelected([])}>Снять выделение</button>
       </div>}
-    </aside>
-    {deck ? <section className="workspace deck-workspace"><Deck scripts={scripts} onSelect={setDeckScript}/><h2>Выбранный скрипт: {scripts.find(s=>s.id===deckScript)?.name??"—"}</h2></section> : catalog ? <section className="workspace catalog">
-      <div className="catalog-heading"><h1>Каталог макросов</h1><div className="catalog-heading-actions">
+    </section> : deck ? <section className="workspace deck-workspace"><div className="workshop-section-heading"><h1>Панель запуска</h1><button onClick={()=>void invoke("open_deck_window").catch(e=>setMessage(report(e)))}>Отдельное окно</button></div><Deck scripts={scripts} onSelect={setDeckScript}/><h2>Выбранный скрипт: {scripts.find(s=>s.id===deckScript)?.name??"—"}</h2></section> : catalog ? <section className="workspace catalog">
+      <div className="catalog-heading"><h1>{githubMode ? "Поиск GitHub" : "Готовые макросы"}</h1><div className="catalog-heading-actions">
+        <button onClick={()=>{setGithubMode(!githubMode);setCatalogQuery("");setCatalogRepo("");setCatalogLicense("");setCatalogCategory("");}}>{githubMode ? "Библиотека Fate & Roll" : "Поиск GitHub"}</button>
+        {githubMode && <>
         <CatalogSearchDialog index={indexDiscoveredRepository} disabled={catalogBusy || !catalogLoaded}/>
-        <button onClick={()=>{setCatalogError("");sourceDialog.current?.showModal()}}>Источники GitHub</button>
+        <button onClick={()=>{setCatalogError("");sourceDialog.current?.showModal()}}>Источники GitHub</button></>}
       </div></div>
       <div className="toolbar catalog-filters">
         <input aria-label="Поиск макросов" placeholder="Поиск макросов" value={catalogQuery} onChange={e=>setCatalogQuery(e.target.value)}/>
@@ -796,7 +914,7 @@ function App() {
           <p>{entry.translated?.description || entry.description || "Ожидает анализа."}</p>
           <small>{systemName(entry.system)}{entry.inferredSystem ? " · предположительно" : ""}</small>
           <small className="macro-source">{entry.repo}</small>
-          <div className="macro-actions"><button disabled={catalogBusy} onClick={()=>void inspectMacro(entry)}>Подробнее</button><button disabled={catalogBusy} onClick={()=>void inspectMacro(entry,true)}>В библиотеку</button></div>
+          <div className="macro-actions"><button disabled={catalogBusy} onClick={()=>void inspectMacro(entry)}>Подробнее</button><button disabled={catalogBusy} onClick={()=>void inspectMacro(entry,true)}>В мою коллекцию</button></div>
         </article>;
       })}</div>
       <dialog className="catalog-dialog sources-dialog" ref={sourceDialog}>
@@ -807,11 +925,12 @@ function App() {
           <button disabled={analyzing || catalogBusy} onClick={()=>void analyzeCatalog(true)}>Повторить анализ каталога</button>
           {analysisStatus && <p role="status">{analysisStatus}</p>}
           <ul key={catalogUpdated}>{catalogSources.map(repo=><li key={repo}><button onClick={()=>setRepository(repo)}>{repo}</button> <small>{sourceCheckedAt(repo) ? new Date(sourceCheckedAt(repo)!).toLocaleString("ru") : "Дата обновления неизвестна"}</small></li>)}</ul>
+          <button onClick={()=>void navigator.clipboard.writeText(catalogTranslationPackage(visibleCatalog)).then(()=>setCatalogError("Пакет метаданных скопирован.")).catch(error=>setCatalogError(report(error)))}>Копировать пакет для перевода</button>
           <label className="file">Загрузить переводы JSON<input type="file" accept=".json" onChange={async e=>{
             const file=e.target.files?.[0];e.target.value="";if(!file)return;
             try {
-              if(file.size>512_000)throw Error("Файл переводов больше 512 КБ.");
-              const next={...translations,...z.record(z.string(),translationFields).parse(JSON.parse(await file.text()))};
+              if(file.size>catalogTranslationLimit)throw Error("Файл переводов больше 2 МиБ.");
+              const next={...translations,...parseCatalogTranslationPackage(await file.text())};
               localStorage.setItem("catalog.translations.v1",JSON.stringify(next));setTranslations(next);
               setCatalogError("Переводы загружены.");
             } catch(error) {setCatalogError(report(error));}
@@ -822,14 +941,14 @@ function App() {
       <dialog className="catalog-dialog macro-dialog" ref={macroDialog}>
         {detail && <>
           <div className="toolbar"><h2>{detail.translated?.title || detail.name}</h2><button onClick={()=>macroDialog.current?.close()}>Закрыть</button></div>
-          <div className="toolbar" role="group" aria-label="Разделы макроса"><button aria-pressed={catalogTab==="metadata"} onClick={()=>setCatalogTab("metadata")}>Описание</button><button aria-pressed={catalogTab==="code"} disabled={!detail.enriched} onClick={()=>setCatalogTab("code")}>Исходный код</button><button disabled={catalogBusy||!detail.enriched} onClick={()=>importMacro(detail)}>В библиотеку</button></div>
+          <div className="toolbar" role="group" aria-label="Разделы макроса"><button aria-pressed={catalogTab==="metadata"} onClick={()=>setCatalogTab("metadata")}>Описание</button><button aria-pressed={catalogTab==="code"} disabled={!detail.enriched} onClick={()=>setCatalogTab("code")}>Исходный код</button><button disabled={catalogBusy||!detail.enriched} onClick={()=>void importMacro(detail)}>В мою коллекцию</button><button className="foundry-send" disabled={catalogBusy||!detail.enriched||connection.status!=="connected"} onClick={()=>void importMacro(detail,true)}>Отправить в Foundry</button></div>
           {catalogTab==="code" ? <CodeView key={detail.commit+detail.path} code={detail.code ?? ""}/> : <div className="catalog-dialog-content">
             {catalogBusy && <p role="status">Загрузка метаданных…</p>}{catalogError && <p role="status">{catalogError}</p>}
             <dl className="script-card-details">
               <dt>Оригинал</dt><dd>{detail.name}</dd><dt>Автор</dt><dd>{detail.author || "Не указан"}</dd>
               <dt>Категория</dt><dd>{detail.category}{detail.inferredCategory ? " · предположительно" : ""}</dd>
               <dt>Система</dt><dd>{systemName(detail.system)}{detail.inferredSystem ? " · предположительно" : ""}</dd>
-              {detail.rulesEdition && <><dt>Редакция правил</dt><dd>{detail.rulesEdition}</dd></>}
+              {detail.system==="dnd5e" && <><dt>Редакция правил</dt><dd>{detail.rulesEdition==="both" ? "2014 и 2024" : detail.rulesEdition ?? "Редакция не определена"}</dd></>}
               <dt>Foundry</dt><dd>{detail.compatibility}</dd><dt>Лицензия файла</dt><dd>{detail.license}</dd>
               {detail.repoLicense && <><dt>Лицензия репозитория</dt><dd>{detail.repoLicense}</dd></>}
               <dt>Источник</dt><dd><a href={catalogSourceUrl(detail)} target="_blank" rel="noreferrer">{detail.repo} / {detail.path}</a></dd>
@@ -853,7 +972,7 @@ function App() {
           </div>}
         </>}
       </dialog>
-    </section> : <section className="workspace"><nav aria-label="Открытые скрипты">{tabs.map((tab) =>
+    </section> : <section className="workspace"><div className="workshop-section-heading"><h1>Мастерская</h1></div><nav aria-label="Открытые скрипты">{tabs.map((tab) =>
       <div className="row" key={tab.id}><button aria-current={id === tab.id} onClick={() => open(tab)}>{tab.name}{dirty(tab) ? " •" : ""}</button>
         <button aria-label={`Закрыть ${tab.name}`} onClick={() => {
           if (dirty(tab) && !confirm("Закрыть вкладку с несохранёнными изменениями?")) return;
@@ -863,6 +982,7 @@ function App() {
         }}>×</button></div>)}</nav>
       {script && <>
         <div className="toolbar"><button onClick={() => void save(script)}>Сохранить</button><SendToFoundry key={script.id} script={script} unsaved={dirty(script)}/>
+          <button disabled={dirty(script)||connection.status!=="connected"} onClick={()=>void runSavedScript(script)}>Запустить</button>
           <button onClick={() => {
             const target = prompt("ID игрового мира для копии. Пустое поле — общая библиотека.", script.world);
             if (target === null) return;
@@ -885,9 +1005,10 @@ function App() {
               setMessage(matches.length ? "Предполагаемые модули: " + matches.join(", ") : "Признаки зависимостей не найдены.");
             } catch (error) { setMessage("Ошибка синтаксиса: " + report(error)); }
           }}>Проверить зависимости</button>
-          <button onClick={() => void loadHistory(script.id)}>История</button>
+          <button onClick={() => {setEditorTab("history");void loadHistory(script.id);}}>История версий</button>
         </div>
-        <details><summary>Карточка скрипта</summary>
+        <div className="toolbar" role="group" aria-label="Вкладки мастерской">{([["code","Код"],["description","Описание"],["dependencies","Зависимости"],["history","История"]] as const).map(([tab,label])=><button key={tab} aria-pressed={editorTab===tab} onClick={()=>{setEditorTab(tab);if(tab==="history")void loadHistory(script.id);}}>{label}</button>)}</div>
+        {editorTab==="description" && <section className="workshop-section">
           <ScriptCardImage key={script.id} image={script.image} onError={setMessage} onChange={image => {
             setTabs(previous => previous.map(tab => {
               if (tab.id !== script.id) return tab;
@@ -906,7 +1027,8 @@ function App() {
           <div className="fields">{Object.entries(fields).map(([key, label]) => {
           const field = key as keyof typeof fields;
           return <label key={key}>{label}<input value={script[field]} onChange={(event) => edit({ ...script, [field]: event.target.value })} /></label>;
-        })}<label>Версия Foundry<input value={script.foundryVersion ?? ""} onChange={e=>edit({...script,foundryVersion:e.target.value})}/></label><label>Дополнительные ID модулей<input value={script.dependencies ?? ""} onChange={e=>edit({...script,dependencies:e.target.value})}/></label></div>{script.provenance && <small>{script.provenance.author} · {script.provenance.license} · {catalogSourceUrl(script.provenance)}</small>}</details>
+        })}<label>Версия Foundry<input value={script.foundryVersion ?? ""} onChange={e=>edit({...script,foundryVersion:e.target.value})}/></label></div>{script.provenance && <small>{script.provenance.author} · {script.provenance.license} · {catalogSourceUrl(script.provenance)}</small>}</section>}
+        {editorTab==="dependencies" && <section className="workshop-section"><label>ID модулей <input value={script.dependencies ?? ""} onChange={e=>edit({...script,dependencies:e.target.value})}/></label><p>{script.provenance?.dependencies?.join(", ") || "Подтверждённых зависимостей в карточке нет."}</p></section>}
         {exchange && <section className="exchange">
           <input aria-label="Задача для ChatGPT" placeholder="Что должен сделать ChatGPT" value={requirements} onChange={(event) => setRequirements(event.target.value)} />
           <button disabled={!requirements.trim()} onClick={() => {
@@ -943,7 +1065,8 @@ function App() {
           <label><input type="checkbox" checked={raw} onChange={(event) => setRaw(event.target.checked)} /> Чистый JavaScript</label>
           <button onClick={preview}>Просмотреть изменения</button>
         </section>}
-        {versions.length > 0 && <div className="toolbar">
+        {editorTab==="history" && !versions.length && <p className="empty">Сохранённые версии появятся здесь.</p>}
+        {editorTab==="history" && versions.length > 0 && <div className="toolbar">
           <select aria-label="Версия для сравнения" value={compare} onChange={(event) => setCompare(event.target.value)}><option value="">Текущий редактор</option>
             {versions.map((version) => <option key={version.number} value={version.number}>Версия {version.number}</option>)}</select>
           <select aria-label="Историческая версия" value="" onChange={(event) => {
@@ -959,9 +1082,13 @@ function App() {
             });
           }}><option value="">Открыть версию</option>{versions.map((version) => <option key={version.number} value={version.number}>№{version.number} · {version.source} · {new Date(version.date).toLocaleString("ru")}</option>)}</select>
         </div>}
-        <CodeView key={`${script.id}:${editorRevision}`} code={script.code} fontSize={editorFont} onChange={(code) => edit({ ...script, code })} />
+        <div className="workshop-code-pane" hidden={editorTab!=="code"}><CodeView key={`${script.id}:${editorRevision}`} code={script.code} fontSize={editorFont} onChange={(code) => edit({ ...script, code })} /></div>
       </>}
-      {!script && <p className="empty">Создайте скрипт или откройте запись из библиотеки.</p>}
+      {!script && <div className="workshop-section">
+        <button onClick={()=>open({...fresh(),world,folder:folder ?? ""})}>Пустой макрос</button>
+        <button onClick={()=>{const code=prompt("Вставьте JavaScript");if(code!==null)open({...fresh("Новый скрипт",code),world,folder:folder ?? ""});}}>Вставить JavaScript</button>
+        <button onClick={()=>{setGithubMode(false);setPage("ready");}}>Создать на основе готового макроса</button>
+      </div>}
     </section>}
     <div hidden={!deck} className="deck-runner-fixed"><FoundryRunner script={scripts.find(s=>s.id===deckScript)} inventory={inventory}/></div>
     {review && <div className="overlay"><section role="dialog" aria-modal="true" aria-label="Сравнение версий"><h2>Сравнение JavaScript</h2>
