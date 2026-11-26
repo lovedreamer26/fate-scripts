@@ -101,7 +101,7 @@ export function LiveBridge({inline=false}:{inline?:boolean} = {}){
         <button disabled={busy||!(world.trim()||session.worldId)} onClick={()=>issue(true)}>Получить новый токен</button>
       </div>
       <p>{activeCode ? `Токен действует ещё ${remaining} с.` : session.status==="expired" ? "Срок действия истёк. Получите новый токен." : "Одноразовый токен действует до 2 минут."}</p>
-      <p>Войдите в нужный мир Foundry как GM. В настройках модуля откройте «Fate Scripts — сопряжение GM», вставьте токен и нажмите «Разрешить запуск».</p>
+      <p>Войдите в нужный мир Foundry как GM. В каталоге макросов откройте «Fate Scripts → Сопряжение GM», вставьте токен и нажмите «Разрешить запуск».</p>
       {notice && <p role="status">{notice}</p>}
     </section> : activeCode && <>
       <input aria-label="Одноразовый код сопряжения" readOnly value={busy ? "" : activeCode}/>

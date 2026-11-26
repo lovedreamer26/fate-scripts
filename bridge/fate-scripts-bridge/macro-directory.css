@@ -1,0 +1,27 @@
+.fate-scripts-directory-menu {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+.fate-scripts-directory-menu > summary,
+.fate-scripts-directory-menu > button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 5px 8px;
+  overflow-wrap: anywhere;
+}
+.fate-scripts-directory-menu > summary {
+  cursor: pointer;
+  border: 1px solid #8b5cf6;
+  border-radius: 5px;
+  background: color-mix(in srgb, #8b5cf6 15%, transparent);
+}
+.fate-scripts-directory-menu > summary::marker { content: ""; }
+.fate-scripts-directory-menu .fate-scripts-chevron { margin-inline-start: auto; }
+.fate-scripts-directory-menu[open] .fate-scripts-chevron { transform: rotate(180deg); }
+.fate-scripts-directory-menu > button { height: auto; margin-block-start: 3px; text-align: start; }
+.fate-scripts-directory-menu > button:last-child { margin-block-start: 8px; border-color: var(--color-border-highlight, #946569); }

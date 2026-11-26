@@ -2,7 +2,7 @@
   "id": "fate-scripts-bridge",
   "title": "Fate Scripts Bridge",
   "description": "Диагностика, инвентаризация, сессия GM и запись макросов с подтверждением.",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "compatibility": {
     "minimum": "14",
     "maximum": "14"

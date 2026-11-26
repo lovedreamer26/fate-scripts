@@ -53,30 +53,6 @@ Hooks.once("init", () => {
   });
 });
 
-function addProbeButton(root) {
-  if (!game.user?.isGM || !(root instanceof HTMLElement)) return;
-  const settings = root.querySelector("section.settings");
-  if (!settings || settings.querySelector("[data-fate-scripts-probe]")) return;
-  for (const [label, open] of [
-    ["Fate Scripts Bridge", openProbe],
-    ["Fate Scripts — экспорт списка", openInventory],
-    ["Fate Scripts — прямой запуск", openDirectRun],
-    ["Fate Scripts — прямая запись", openDirectWrite],
-    ["Fate Scripts — сопряжение GM", () => live.connect()],
-    ["Fate Scripts — отключить сессию", () => live.disconnect()],
-  ]) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.dataset.fateScriptsProbe = "";
-    button.textContent = label;
-    button.addEventListener("click", open);
-    settings.append(button);
-  }
-}
-
-Hooks.on("renderSettings", (_app, html) => addProbeButton(html));
-Hooks.once("ready", () => addProbeButton(document.getElementById("settings")));
-
 function openInventory() {
   if (!game.ready || !game.user?.isGM) return false;
   void foundry.applications.api.DialogV2.prompt({
@@ -181,3 +157,46 @@ const live = registerLiveSession(async (request, authorizeWrite) => {
     return approved;
   });
 });
+
+function addMacroDirectoryMenu(root) {
+  if (!game.user?.isGM || !root) return;
+  const header = root.querySelector("header.directory-header");
+  if (!header || header.querySelector(".fate-scripts-directory-menu")) return;
+  const doc = header.ownerDocument;
+  if (!doc.querySelector("link[data-fate-scripts-directory-style]")) {
+    const style = doc.createElement("link");
+    style.rel = "stylesheet";
+    style.href = new URL("./macro-directory.css", import.meta.url).href;
+    style.dataset.fateScriptsDirectoryStyle = "";
+    doc.head.append(style);
+  }
+  const menu = doc.createElement("details");
+  menu.className = "fate-scripts-directory-menu";
+  const summary = doc.createElement("summary");
+  summary.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span>Fate Scripts</span><i class="fa-solid fa-chevron-down fate-scripts-chevron" aria-hidden="true"></i>';
+  menu.append(summary);
+
+  for (const [label, icon, open] of [
+    ["Сопряжение GM", "fa-link", () => live.connect()],
+    ["Экспорт списка макросов", "fa-file-export", openInventory],
+    ["Прямая запись", "fa-pen-to-square", openDirectWrite],
+    ["Прямой запуск", "fa-play", openDirectRun],
+    ["Настройки Bridge", "fa-gear", openProbe],
+    ["Отключить сессию", "fa-link-slash", () => live.disconnect()],
+  ]) {
+    const button = doc.createElement("button");
+    button.type = "button";
+    const symbol = doc.createElement("i");
+    symbol.className = "fa-solid " + icon;
+    symbol.setAttribute("aria-hidden", "true");
+    button.append(symbol, label);
+    button.addEventListener("click", () => {
+      menu.open = false;
+      if (game.ready && game.user?.isGM) open();
+    });
+    menu.append(button);
+  }
+  header.prepend(menu);
+}
+Hooks.on("renderMacroDirectory", (_app, root) => addMacroDirectoryMenu(root));
+Hooks.once("ready", () => addMacroDirectoryMenu(game.macros.directory?.element));
