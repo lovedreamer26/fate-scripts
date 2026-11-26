@@ -15,6 +15,7 @@ pub struct Live(Mutex<Option<Arc<Mutex<Option<Session>>>>>);
 struct Session {
     origin: String,
     world: String,
+    world_title: Option<String>,
     key: String,
     identity: Option<(String, String)>,
     deadline: Instant,
@@ -137,6 +138,11 @@ impl Session {
             self.pairing_issue = None;
             self.key = format!("Bearer {active_token}");
             self.identity = Some((server.to_owned(), user.to_owned()));
+            self.world_title = message["worldTitle"]
+                .as_str()
+                .map(str::trim)
+                .filter(|title| !title.is_empty() && title.chars().count() <= 256)
+                .map(str::to_owned);
             self.deadline = now + LIFETIME;
             self.heartbeat = Some(now);
             return (StatusCode::OK, Some(json!({"token":active_token})));
@@ -341,6 +347,7 @@ pub async fn live_pair(
     let handle = Arc::new(Mutex::new(Some(Session {
         origin,
         world,
+        world_title: None,
         key: format!("Bearer {token}"),
         identity: None,
         deadline: Instant::now() + PAIR_TIMEOUT,
@@ -396,7 +403,7 @@ pub fn live_status(state: State<Live>) -> Result<Value> {
         return Ok(json!({"status":"idle"}));
     };
     Ok(json!({
-        "status":s.status(Instant::now()),"origin":s.origin,"worldId":s.world,
+        "status":s.status(Instant::now()),"origin":s.origin,"worldId":s.world,"worldTitle":s.world_title,
         "pairingIssue":s.pairing_issue,
         "serverId":s.identity.as_ref().map(|entry| &entry.0),
         "operation":s.operation.as_ref().map(|op|json!({"scriptId":op.script_id,"snapshot":op.request})),
@@ -600,6 +607,7 @@ mod tests {
         let mut session = Session {
             origin: "http://localhost:30000".into(),
             world: "test".into(),
+            world_title: None,
             key: "bootstrap".into(),
             identity: None,
             deadline: now + PAIR_TIMEOUT,
@@ -639,7 +647,9 @@ mod tests {
         );
         assert_eq!(session.pairing_issue, Some("profileMismatch"));
         pair["legacyProfileId"] = json!(legacy);
+        pair["worldTitle"] = json!("  Test World  ");
         assert_eq!(session.handle(&pair, &library, now).0, StatusCode::OK);
+        assert_eq!(session.world_title.as_deref(), Some("Test World"));
         assert_eq!(session.pairing_issue, None);
         assert_ne!(session.key, "bootstrap");
         let heartbeat_at = now + Duration::from_secs(3);

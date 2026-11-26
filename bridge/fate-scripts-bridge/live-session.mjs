@@ -109,7 +109,7 @@ export function registerLiveSession(execute) {
             if (!/^[0-9]{1,5}:[a-f0-9]{64}$/.test(pairing)) throw Error("Некорректный код сопряжения.");
             const identity = await pairingContext();
             const legacyProfileId = localStorage.getItem(prefix + ".profile");
-            const response = await send(pairing, identity, {action:"pair", identityKind:"world-v1", legacyProfileId});
+            const response = await send(pairing, identity, {action:"pair", identityKind:"world-v1", legacyProfileId, worldTitle:game.world.title});
             if (!response.ok) {
               const { reason } = await response.json().catch(() => ({}));
               if (reason === "bridgeVersion") throw Error("Версии Fate Scripts и Bridge несовместимы.");

@@ -307,5 +307,17 @@ main { min-width: 0; overflow: hidden; } .catalog > .toolbar { flex-wrap: wrap; 
 .workshop-settings details > label.file { display:inline-flex; align-items:center; }
 .workshop-settings details p:empty, .workshop-settings details pre:empty { display:none; }
 .workshop-settings pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+.workshop-settings .bridge-token {
+  flex:0 0 100%;
+  min-width:0;
+  padding:16px;
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  background:var(--canvas);
+}
+.bridge-token h3 { margin:0 0 12px; font-size:15px; }
+.bridge-token-controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.bridge-token-controls input { flex:1 1 220px; min-width:0; max-width:100%; }
+.bridge-token p { margin:8px 0 0; overflow-wrap:anywhere; }
 .workshop-code-pane:not([hidden]) { display:flex; flex:1; min-height:140px; padding:8px 12px 12px; }
 .workshop-code-pane .code { min-width:0; border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }

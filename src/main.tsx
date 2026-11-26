@@ -785,7 +785,7 @@ function App() {
     {page==="settings" ? <section className="workspace workshop-section workshop-settings">
       <h1>Настройки</h1>
       <details open><summary>Foundry VTT</summary>
-      <LiveBridge/>
+      <LiveBridge inline/>
       </details><details open><summary>Библиотека</summary>
       <label className="file">Обновить пакет Fate &amp; Roll<input type="file" accept=".json,application/json" onChange={async event=>{
         const file=event.currentTarget.files?.[0];event.currentTarget.value="";
