@@ -1,0 +1,22 @@
+if (game.system.id !== "dnd5e") return ui.notifications.warn("Этот макрос предназначен для D&D 5e.");
+const [token] = canvas.tokens?.controlled ?? [];
+const actor = token?.actor;
+if (!actor?.isOwner || canvas.tokens.controlled.length !== 1) return ui.notifications.warn("Выделите один свой токен.");
+const dialog = foundry.applications.api.DialogV2;
+
+const level=actor.classes?.druid?.system.levels;
+if (!Number.isInteger(level)||level<2) return ui.notifications.warn("Нужен друид не ниже 2-го уровня.");
+const [target]=game.user.targets;
+if(!target?.actor || game.user.targets.size!==1) return ui.notifications.warn("Назначьте целью одного зверя.");
+const creature=target.actor;
+const type=creature.system.details?.type?.value;
+const cr=creature.system.details?.cr;
+if(type!=="beast"||typeof cr!=="number") return ui.notifications.warn("Цель должна иметь лист зверя с указанным показателем опасности.");
+const limit=level>=8?1:level>=4?0.5:0.25;
+const flight=Number(creature.system.attributes?.movement?.fly ?? 0);
+const reasons=[];
+if(cr>limit) reasons.push(`ПО ${cr} выше предела ${limit}`);
+if(flight>0 && level<8) reasons.push("форма с полётом доступна с 8-го уровня");
+if(reasons.length) return ui.notifications.warn(reasons.join(". "));
+const escape=value=>foundry.utils.escapeHTML(String(value));
+await dialog.prompt({window:{title:"Проверка Дикой формы"},content:`<p>Базовые ограничения соблюдены: ${escape(creature.name)}, ПО ${cr}. Убедитесь, что друид знает эту форму.</p>`,ok:{label:"Закрыть"},rejectClose:false});

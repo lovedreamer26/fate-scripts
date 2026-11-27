@@ -6,7 +6,7 @@ const actors = [...new Map((canvas.tokens?.controlled ?? []).filter(t => t.actor
 if (!actors.length) return ui.notifications.warn("Выделите токены персонажей.");
 const rows = [];
 for (const actor of actors) {
-  const effects = [...actor.effects].filter(effect => !effect.disabled && !effect.isSuppressed && effect.statuses?.has("concentrating"));
+  const effects = [...actor.effects].filter(effect => !effect.disabled && !effect.isSuppressed && effect.statuses?.has(CONFIG.specialStatusEffects.CONCENTRATING));
   const names = effects.map(effect => {
     const origin = actor.items?.find(item => item.uuid === effect.origin);
     return escape(origin?.name ?? effect.name);

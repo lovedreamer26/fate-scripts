@@ -15,4 +15,4 @@ if (!Number.isSafeInteger(damage) || damage < 1) return;
 const base = Math.max(10, Math.floor(damage / 2));
 const dc = modern ? Math.min(30, base) : base;
 ui.notifications.info(`Спасбросок Телосложения · СЛ ${dc}`);
-await actor.rollSavingThrow({ability:"con"});
+await actor.rollSavingThrow({ability:"con",target:dc});

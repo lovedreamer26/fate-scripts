@@ -10,4 +10,4 @@ const id = await dialog.prompt({
   ok:{label:"Бросить скрытно",callback:(_event,button)=>button.form.elements.table.value},rejectClose:false
 });
 const table = game.tables.get(id);
-if (table) await table.draw({rollMode:"selfroll"});
+if (table) await table.draw({messageMode:"self"});

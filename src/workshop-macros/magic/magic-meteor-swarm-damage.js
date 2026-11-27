@@ -14,6 +14,3 @@ for (const type of ["огонь", "дробящий"]) {
   const roll = await new Roll("20d6").evaluate();
   await roll.toMessage({speaker: ChatMessage.getSpeaker({actor,token}),flavor: "Метеоритный дождь · " + type});
 }
-return;
-const roll = await new Roll(formula).evaluate();
-await roll.toMessage({speaker: ChatMessage.getSpeaker({actor,token}),flavor: "Метеоритный дождь • две части урона"});
