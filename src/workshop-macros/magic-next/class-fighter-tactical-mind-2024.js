@@ -1,0 +1,15 @@
+if (game.system.id !== "dnd5e") return ui.notifications.warn("Нужен мир D&D 5e.");
+const [token] = canvas.tokens?.controlled ?? [];
+const actor = token?.actor;
+if (!actor?.isOwner || canvas.tokens.controlled.length !== 1) return ui.notifications.warn("Выделите один свой токен.");
+const dialog=foundry.applications.api.DialogV2;
+const escape=value=>foundry.utils.escapeHTML(String(value));
+const level=actor.classes?.fighter?.system.levels;
+if(!Number.isInteger(level)||level<2) return ui.notifications.warn("Нужен воин не ниже 2-го уровня.");
+const form=await dialog.input({window:{title:"Тактический ум"},content:'<label>Итог проверки <input name="result" type="number" min="-50" max="100" required></label><label>КС <input name="dc" type="number" min="1" max="50" required></label>',ok:{label:"Бросить к10"},rejectClose:false});
+if(!form) return;
+const result=Number(form.result),dc=Number(form.dc);
+if(!Number.isInteger(result)||!Number.isInteger(dc)||dc<1||dc>50||result< -50||result>=dc) return ui.notifications.warn("Введите результат ниже выбранной сложности.");
+const roll=await new Roll("1d10").evaluate();
+const sum=result+roll.total;
+await roll.toMessage({speaker:ChatMessage.getSpeaker({actor,token}),flavor:`Тактический ум: ${result} + ${roll.total} = ${sum} против КС ${dc}. ${sum>=dc?"Успех: отметьте расход Второго дыхания.":"Провал: Второе дыхание не расходуется."}`});
