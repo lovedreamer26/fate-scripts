@@ -1,7 +1,7 @@
 import { parse } from "acorn";
 import { detectDependencies } from "./dependencies.ts";
 
-export const categories = ["Сражения", "Заклинания", "Персонажи", "Анимации", "Карты и сцены", "Токены", "Предметы", "Инструменты ГМ", "Системные", "Прочее"] as const;
+export const categories = ["Сражения", "Заклинания", "Способности классов", "Лечение и состояния", "Броски кубиков", "Персонажи", "Анимации", "Карты и сцены", "Токены", "Предметы", "Инструменты ГМ", "Системные", "Прочее"] as const;
 export type Category = typeof categories[number];
 export type Metadata = {
   title?: string; description?: string; author?: string; system?: string;

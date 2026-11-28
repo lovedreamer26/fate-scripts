@@ -35,6 +35,7 @@ Object.assign(globalThis, {
 const macroIcons: Record<Category, LucideIcon> = {
   "Сражения":Swords, "Заклинания":WandSparkles, "Персонажи":Users, "Анимации":Sparkles,
   "Карты и сцены":MapIcon, "Токены":Scan, "Предметы":Backpack, "Инструменты ГМ":Shield, "Системные":Settings2, "Прочее":ScrollText,
+  "Способности классов":Users, "Лечение и состояния":Sparkles, "Броски кубиков":Swords,
 };
 const systemName = (id?: string) => ({dnd5e:"Dungeons & Dragons 5e","":"Все системы",universal:"Universal",pf2e:"Pathfinder 2e",pf1:"Pathfinder 1e","-":"Неизвестная система"}[id ?? "-"] ?? id);
 const entryIdentity = (entry: CatalogEntry) => JSON.stringify([entry.repo.toLowerCase(),entry.path,entry.commit]);

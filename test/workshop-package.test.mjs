@@ -8,10 +8,11 @@ const raw = await readFile(new URL("../src/workshop-package.json",import.meta.ur
 
 test("offline snapshot has useful D&D entries and preserves exact project sources", async()=>{
   const pack = await validateWorkshopPackage(raw);
-  assert.equal(pack.entries.length,15);
-  assert.equal(pack.entries.filter(entry=>entry.system==="dnd5e").length,12);
+  const preserved = createHash("sha256").update(JSON.stringify(JSON.parse(raw).entries.slice(0,15))).digest("hex");
+  assert.equal(preserved,"4c5c95a9b15f67a89d2348d8f6f87a84aa451a5ace058dd22b23b6e21929a29a");
+  assert(pack.entries.filter(entry=>entry.system==="dnd5e").length>=12);
   const originals = pack.entries.filter(entry=>entry.author==="Fate & Roll");
-  assert.equal(originals.length,14);
+  assert(originals.length>=14);
   for (const entry of originals) {
     assert.match(entry.title,/[А-Яа-яЁё]/);
     const code = await readFile(new URL("../"+entry.path,import.meta.url),"utf8");

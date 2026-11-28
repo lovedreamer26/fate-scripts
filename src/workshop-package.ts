@@ -5,6 +5,7 @@ import { categories, macroFile } from "./catalog-metadata.ts";
 
 export const workshopPackageMaxBytes = 2 * 1024 * 1024;
 const id = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/);
+const moduleId = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,127}$/i);
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
 const text = z.string().trim().min(1).max(2000);
 const code = z.string().min(1).max(100_000);
@@ -21,7 +22,7 @@ const rowSchema = z.strictObject({
   repo: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/),
   path: z.string().max(500).regex(/^(?!\/)(?!.*(?:^|\/)\.{1,2}(?:\/|$))[^\u0000-\u001f\\?#]+\.(?:m?js)$/i),
   commit: z.string().regex(/^[a-f0-9]{40}$/),
-  dependencies: z.array(id).max(20),
+  dependencies: z.array(moduleId).max(20),
   code, sourceHash: sha256,
 });
 const packageSchema = z.strictObject({
@@ -29,7 +30,7 @@ const packageSchema = z.strictObject({
   schema: z.literal(1),
   version,
   licenses: z.record(id,z.strictObject({spdx:z.enum(["MIT", "CC-BY-SA-4.0", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0"]),text:code})),
-  entries: z.array(rowSchema).min(1).max(100),
+  entries: z.array(rowSchema).min(1).max(500),
   sha256,
 });
 export type WorkshopPackage = z.infer<typeof packageSchema>;
