@@ -1,0 +1,18 @@
+if (game.system.id !== "dnd5e") return ui.notifications.warn("Нужен мир D&D 5e.");
+const [token] = canvas.tokens?.controlled ?? [];
+const actor = token?.actor;
+if (!actor?.isOwner || canvas.tokens.controlled.length !== 1) return ui.notifications.warn("Выделите один свой токен.");
+const dialog=foundry.applications.api.DialogV2;
+const escape=value=>foundry.utils.escapeHTML(String(value));
+const [targets]=[[...game.user.targets]];
+if(!targets.length||targets.length>11) return ui.notifications.warn("Назначьте от одной до одиннадцати целей.");
+const inputs=targets.map((target,i)=>`<label>${escape(target.name)} <input name="n${i}" type="number" min="0" max="11" step="1" value="${i===0?3:0}" required></label><br>`).join("");
+const form=await dialog.input({window:{title:"Волшебная стрела"},content:'<label>Уровень ячейки <input type="number" name="level" min="1" max="9" step="1" value="1" required></label><br>'+inputs,ok:{label:"Рассчитать"},rejectClose:false});
+const level=Number(form?.level);
+if(!Number.isInteger(level)||level<1||level>9) return;
+const counts=targets.map((_,i)=>Number(form["n"+i]));
+if(counts.some(n=>!Number.isInteger(n)||n<0||n>11)||counts.reduce((a,b)=>a+b,0)!==level+2) return ui.notifications.warn(`Распределите ровно ${level+2} дротика.`);
+const roll=await new Roll("1d4 + 1").evaluate();
+await roll.toMessage({speaker:ChatMessage.getSpeaker({actor,token}),flavor:"Волшебная стрела · общий результат на один дротик"});
+const result=targets.flatMap((target,i)=>counts[i]?[ `<li>${escape(target.name)}: ${counts[i]} × ${roll.total} = ${counts[i]*roll.total}</li>` ]:[]).join("");
+await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor,token}),content:`<h3>Распределение дротиков</h3><ul>${result}</ul>`});

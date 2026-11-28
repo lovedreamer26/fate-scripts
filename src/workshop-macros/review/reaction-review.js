@@ -6,7 +6,7 @@ const entries = [];
 for (const item of actor.items) {
   for (const activity of item.system?.activities?.values?.() ?? []) {
     const uses = activity.activation;
-    if (["reaction","reactiondamage","reactionmanual"].includes(uses?.type)) entries.push([item.name,activity.name,uses.condition]);
+    if (uses?.type === "reaction" || uses?.type === "reactioncasting") entries.push([item.name,activity.name,uses.condition]);
   }
 }
 if (!entries.length) return ui.notifications.info("У персонажа нет настроенных действий с активацией-реакцией.");

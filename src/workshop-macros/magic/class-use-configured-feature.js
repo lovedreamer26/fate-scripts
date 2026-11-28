@@ -1,0 +1,12 @@
+if (game.system.id !== "dnd5e") return ui.notifications.warn("Нужен мир D&D 5e.");
+const [token] = canvas.tokens?.controlled ?? [];
+const actor = token?.actor;
+if (!actor?.isOwner || canvas.tokens.controlled.length !== 1) return ui.notifications.warn("Выделите один свой токен.");
+const dialog=foundry.applications.api.DialogV2;
+const escape=value=>foundry.utils.escapeHTML(String(value));
+const features=actor.items.filter(i=>i.type==="feat"&&i.system.activities?.size).sort((a,b)=>a.name.localeCompare(b.name,"ru"));
+if(!features.length) return ui.notifications.warn("На листе нет способностей с системными действиями.");
+const options=features.map(i=>`<option value="${escape(i.id)}">${escape(i.name)}</option>`).join("");
+const form=await dialog.input({window:{title:"Применить способность"},content:`<label>Способность <select name="id">${options}</select></label>`,ok:{label:"Перейти к применению"},rejectClose:false});
+const feature=actor.items.get(form?.id);
+if(feature?.type==="feat"&&feature.system.activities?.size) await feature.use();

@@ -1,0 +1,14 @@
+if (game.system.id !== "dnd5e") return ui.notifications.warn("Нужен мир D&D 5e.");
+const [token] = canvas.tokens?.controlled ?? [];
+const actor = token?.actor;
+if (!actor?.isOwner || canvas.tokens.controlled.length !== 1) return ui.notifications.warn("Выделите один свой токен.");
+const dialog=foundry.applications.api.DialogV2;
+const level=actor.classes?.monk?.system.levels;
+const dex=actor.system.abilities?.dex?.mod;
+if(!Number.isInteger(level)||level<3||!Number.isInteger(dex)) return ui.notifications.warn("Нужен монах 3-го уровня или выше с указанной Ловкостью.");
+const data=await dialog.input({window:{title:"Отражение атак"},content:'<label>Входящий урон <input type="number" name="amount" min="0" max="5000" step="1" required></label>',ok:{label:"Бросить уменьшение"},rejectClose:false});
+const incoming=Number(data?.amount);
+if(!Number.isSafeInteger(incoming)||incoming<0||incoming>5000) return;
+const modifier=dex+level;
+const roll=await new Roll(`1d10 ${modifier<0?"-":"+"} ${Math.abs(modifier)}`).evaluate();
+await roll.toMessage({speaker:ChatMessage.getSpeaker({actor,token}),flavor:`Отражение атак: урон ${incoming}, остаток ${Math.max(0,incoming-Math.max(0,roll.total))}`});
