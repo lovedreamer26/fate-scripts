@@ -14,7 +14,7 @@ const chosen=await dialog.prompt({window:{title:"Подготовить оруж
   content:snapshots.map(({item,equipped})=>`<label><input type="checkbox" name="weapon" value="${escape(item.id)}"${equipped?" checked":""}> ${escape(item.name)}</label>`).join(""),
   ok:{label:"Установить набор",callback:(_e,b)=>new FormData(b.form).getAll("weapon")},rejectClose:false});
 if(!Array.isArray(chosen))return;
-const selected=new Set(chosen);
-const updates=snapshots.flatMap(({item,equipped})=>actor.items.get(item.id)?.system.equipped===equipped&&selected.has(item.id)!==equipped
-  ?[{_id:item.id,"system.equipped":selected.has(item.id)}]:[]);
+const chosenWeapons=new Set(chosen);
+const updates=snapshots.flatMap(({item,equipped})=>actor.items.get(item.id)?.system.equipped===equipped&&chosenWeapons.has(item.id)!==equipped
+  ?[{_id:item.id,"system.equipped":chosenWeapons.has(item.id)}]:[]);
 if(updates.length) await actor.updateEmbeddedDocuments("Item",updates);
