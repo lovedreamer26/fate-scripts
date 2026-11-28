@@ -1,0 +1,21 @@
+[
+  {
+    "id": "community-polygon-to-walls",
+    "version": 1,
+    "title": "Стены по многоугольным рисункам",
+    "originalTitle": "Polygon drawing to walls",
+    "description": "Преобразует границы выделенных многоугольных рисунков в стены сцены с учётом поворота.",
+    "details": "Адаптация макроса cole#9640 из Foundry VTT Community Macros. Добавлены подтверждение, замыкание по выбору, уровни, пропуск совпадающих отрезков и проверка изменения рисунка. Исходник: foundry-vtt-community/macros, f6bf3ea2e42b8d0510d313bee8cecdc80a68fb2e, misc/polygon_drawing_to_walls.js. Производная работа CC BY-SA 4.0.",
+    "originalDescription": "Converts selected polygon drawings to walls.",
+    "instructions": "GM: выделите многоугольные рисунки инструментом рисования. Запустите, выберите замыкание контура и подтвердите создание стен. Проверьте геометрию на карте; исходные рисунки сохраняются.",
+    "requirements": "GM, открытая сцена и выделенные многоугольные рисунки. До 500 новых отрезков за один запуск. Дополнительные модули не нужны.",
+    "changes": "Создаёт обычные стены на уровнях исходных рисунков. Не удаляет рисунки и не меняет существующие стены.",
+    "category": "Карты и сцены",
+    "system": "universal",
+    "rules": "unknown",
+    "author": "cole#9640; адаптация Fate & Roll",
+    "license": "community-cc-by-sa",
+    "dependencies": [],
+    "path": "src/workshop-macros/review/community-polygon-to-walls.js"
+  }
+]

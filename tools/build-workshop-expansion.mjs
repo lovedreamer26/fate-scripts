@@ -57,7 +57,8 @@ for (const manifest of manifests) {
     const code = gitSource(revision,path);
     if (code !== await readFile(join(sourceDirectory,path),"utf8")) throw Error(`Незакоммиченный исходник: ${path}`);
     const entry = {...record, version:record.version ?? 1,
-      author:"Fate & Roll",license:originalLicense,repo:"lovedreamer26/fate-scripts",commit:revision,code,sourceHash:hash(code)};
+      author:record.author ?? "Fate & Roll",license:record.license ?? originalLicense,
+      repo:"lovedreamer26/fate-scripts",commit:revision,code,sourceHash:hash(code)};
     try { inspect(entry,false); }
     catch (error) { throw Error(entry.id+": "+error.message,{cause:error}); }
     entries.push(entry);
