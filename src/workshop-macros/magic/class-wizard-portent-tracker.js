@@ -1,0 +1,30 @@
+if (game.system.id !== "dnd5e") return ui.notifications.warn("Нужен мир D&D 5e.");
+const [token] = canvas.tokens?.controlled ?? [];
+const actor = token?.actor;
+if (!actor?.isOwner || canvas.tokens.controlled.length !== 1) return ui.notifications.warn("Выделите один свой токен.");
+const dialog=foundry.applications.api.DialogV2;
+const escape=value=>foundry.utils.escapeHTML(String(value));
+const wizard=actor.classes?.wizard;
+const level=wizard?.system.levels;
+if(!Number.isInteger(level)||level<3) return ui.notifications.warn("Нужен волшебник школы Прорицания не ниже 3-го уровня.");
+const flag="fateRollPortentDice";
+const previous=actor.getFlag("world",flag);
+const available=(Array.isArray(previous)?previous:[]).filter(n=>Number.isInteger(n)&&n>=1&&n<=20).slice(0,3);
+const options=['<option value="roll">Бросить новый набор после отдыха</option>',...available.map((value,i)=>`<option value="${i}">Использовать ${value} (№ ${i+1})</option>`)].join("");
+const form=await dialog.input({window:{title:"Предзнаменование"},content:`<label>Действие <select name="action">${options}</select></label><p>Доступные к20: ${available.join(", ")||"нет"}.</p>`,ok:{label:"Продолжить"},rejectClose:false});
+if(!form) return;
+const same=()=>JSON.stringify(actor.getFlag("world",flag))===JSON.stringify(previous);
+if(form.action==="roll") {
+ if(available.length&&!await dialog.confirm({window:{title:"Новый день"},content:"Заменить оставшиеся результаты новым набором?",rejectClose:false})) return;
+ const values=[];
+ for(let i=0;i<(level>=14?3:2);i++) values.push((await new Roll("1d20").evaluate()).total);
+ if(!same()) return ui.notifications.warn("Список изменился в другом окне.");
+ await actor.setFlag("world",flag,values);
+ await ChatMessage.create({whisper:[game.user.id],content:`<p>Предзнаменование: ${values.join(", ")}.</p>`});
+ return;
+}
+const index=Number(form.action);
+if(!Number.isInteger(index)||index<0||index>=available.length||!same()) return;
+const value=available[index];
+await actor.setFlag("world",flag,available.filter((_,i)=>i!==index));
+await ChatMessage.create({whisper:[game.user.id],content:`<p>Выбран результат Предзнаменования: ${value}. Замените подходящий бросок вручную.</p>`});

@@ -1,0 +1,18 @@
+if (game.system.id !== "dnd5e") return ui.notifications.warn("Нужен мир D&D 5e.");
+const [token] = canvas.tokens?.controlled ?? [];
+const actor = token?.actor;
+if (!actor?.isOwner || canvas.tokens.controlled.length !== 1) return ui.notifications.warn("Выделите один свой токен.");
+const dialog=foundry.applications.api.DialogV2;
+const escape=value=>foundry.utils.escapeHTML(String(value));
+const spells=actor.items.filter(item=>item.type==="spell").sort((a,b)=>a.name.localeCompare(b.name,"ru"));
+if(!spells.length) return ui.notifications.warn("На листе нет заклинаний.");
+const options=spells.map(i=>`<option value="${escape(i.id)}">${escape(i.name)}</option>`).join("");
+const form=await dialog.input({window:{title:"Проверить компоненты"},content:`<label>Заклинание <select name="id">${options}</select></label><br><label><input name="muted" type="checkbox"> Нельзя говорить</label><br><label><input name="hands" type="checkbox"> Нельзя выполнить жесты</label><br><label><input name="materials" type="checkbox"> Нет доступа к нужным материалам или фокусу</label>`,ok:{label:"Проверить"},rejectClose:false});
+const item=actor.items.get(form?.id);
+if(item?.type!=="spell") return;
+const props=item.system.properties;
+if(!props?.has) return ui.notifications.warn("В карточке не указаны свойства компонентов.");
+const known=[["vocal","вербальный",form.muted],["somatic","соматический",form.hands],["material","материальный",form.materials]].filter(([id])=>props.has(id));
+const obstacles=known.filter(([,label,blocked])=>blocked).map(([,label])=>label);
+const content=`<p>${escape(item.name)}: ${known.map(([,label])=>label).join(", ")||"компоненты не отмечены в карточке"}.</p><p>${obstacles.length?"Требуется проверить: "+obstacles.join(", "):"По введённым условиям препятствий не найдено."}</p>`;
+await dialog.prompt({window:{title:"Компоненты заклинания"},content,ok:{label:"Закрыть"},rejectClose:false});

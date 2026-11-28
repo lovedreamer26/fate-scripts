@@ -1,0 +1,16 @@
+if (game.system.id !== "dnd5e") return ui.notifications.warn("Нужен мир D&D 5e.");
+const [token] = canvas.tokens?.controlled ?? [];
+const actor = token?.actor;
+if (!actor?.isOwner || canvas.tokens.controlled.length !== 1) return ui.notifications.warn("Выделите один свой токен.");
+const dialog=foundry.applications.api.DialogV2;
+const escape=value=>foundry.utils.escapeHTML(String(value));
+const targets=[...new Map([...game.user.targets].filter(candidate=>candidate.actor).map(candidate=>[candidate.document.uuid,candidate])).values()];
+if(!targets.length||targets.length>11) return ui.notifications.warn("Назначьте от одной до одиннадцати целей.");
+const names=targets.map(t=>escape(t.name)).join(", ");
+const form=await dialog.input({window:{title:"Напоминание о Благословении"},content:`<p>Цели: ${names}</p><label>Уровень ячейки <input name="level" type="number" min="1" max="9" step="1" value="1" required></label>`,ok:{label:"Сохранить список"},rejectClose:false});
+const level=Number(form?.level);
+if(!Number.isInteger(level)||level<1||level>9) return;
+const maximum=level+2;
+if(targets.length>maximum) return ui.notifications.warn(`Ячейка ${level}-го уровня допускает не более ${maximum} целей.`);
+await actor.setFlag("world","fateRollBlessTargets",targets.map(t=>({uuid:t.document.uuid,name:t.name})));
+await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor,token}),content:`<h3>Благословение · ${escape(actor.name)}</h3><p>${names}</p><p>Напоминание: к4 к броскам атаки и спасброскам, пока заклинание действует.</p>`});

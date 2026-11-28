@@ -1,0 +1,10 @@
+if (game.system.id !== "dnd5e") return ui.notifications.warn("Нужен мир D&D 5e.");
+const [token] = canvas.tokens?.controlled ?? [];
+const actor = token?.actor;
+if (!actor?.isOwner || canvas.tokens.controlled.length !== 1) return ui.notifications.warn("Выделите один свой токен.");
+const dialog=foundry.applications.api.DialogV2;
+const escape=value=>foundry.utils.escapeHTML(String(value));
+if(!actor.isPolymorphed||typeof actor.revertOriginalForm!=="function") return ui.notifications.warn("Система не видит на токене активного превращения.");
+if(!await dialog.confirm({window:{title:"Вернуться из формы"},content:`<p>Вернуть исходную форму для «${escape(token.name)}» через D&D 5e?</p>`,rejectClose:false})) return;
+if(!actor.isPolymorphed) return;
+await actor.revertOriginalForm({renderSheet:false});

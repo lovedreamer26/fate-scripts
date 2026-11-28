@@ -1,0 +1,15 @@
+if (game.system.id !== "dnd5e") return ui.notifications.warn("Нужен мир D&D 5e.");
+const [token] = canvas.tokens?.controlled ?? [];
+const actor = token?.actor;
+if (!actor?.isOwner || canvas.tokens.controlled.length !== 1) return ui.notifications.warn("Выделите один свой токен.");
+const dialog=foundry.applications.api.DialogV2;
+const escape=value=>foundry.utils.escapeHTML(String(value));
+const effects=[...(actor.concentration?.effects ?? [])];
+if(!effects.length) return ui.notifications.info("На листе нет концентрации.");
+const options=effects.map(effect=>`<option value="${escape(effect.id)}">${escape(effect.name)}</option>`).join("");
+const form=await dialog.input({window:{title:"Завершить концентрацию"},content:`<label>Концентрация <select name="id">${options}</select></label>`,ok:{label:"Проверить"},rejectClose:false});
+const effect=effects.find(item=>item.id===form?.id);
+if(!effect) return;
+if(!await dialog.confirm({window:{title:"Подтверждение"},content:`<p>Завершить «${escape(effect.name)}» у ${escape(actor.name)}?</p>`,rejectClose:false})) return;
+if(!actor.concentration?.effects.has(effect)) return ui.notifications.warn("Эта концентрация уже завершилась.");
+await actor.endConcentration(effect);
