@@ -1,5 +1,7 @@
 # Fate Scripts
 
+Финальная сборка 2.0.1: библиотека Fate & Roll из 239 макросов. [Краткая инструкция](docs/FINAL_239_QUICKSTART.md) · [Аудит и фиксация](docs/LIBRARY_239_FREEZE.md) · [Полный перечень](docs/LIBRARY_239.md). Незавершённый Internet Scripts не включён.
+
 [Инструкция Arcane Workshop](docs/WORKSHOP_QUICKSTART.md) · [Лицензии и источники библиотеки](docs/WORKSHOP_LIBRARY.md)
 
 Редактор и локальная библиотека JavaScript-макросов для Foundry VTT v14. Интерфейс Arcane Studio входит в экосистему Fate & Roll.
