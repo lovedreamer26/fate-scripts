@@ -17,5 +17,43 @@
     "license": "community-cc-by-sa",
     "dependencies": [],
     "path": "src/workshop-macros/review/community-polygon-to-walls.js"
+  },
+  {
+    "id": "community-select-stacked-token",
+    "title": "Выбрать токен в стопке",
+    "originalTitle": "Select token in stack",
+    "description": "Оставляет выделенным один выбранный токен из группы перекрывающихся токенов.",
+    "details": "Адаптация Foundry VTT Community Macros, token/select_token_in_stack.js, f6bf3ea2e42b8d0510d313bee8cecdc80a68fb2e. DialogV2 и повторная проверка прав предотвращают управление недоступным токеном. Не перемещает токены.",
+    "originalDescription": "Lets the user select one token to control from a list of selected tokens.",
+    "instructions": "Выделите рамкой перекрывающиеся токены. Выберите нужный по имени и ID и подтвердите. В выделении останется только он.",
+    "requirements": "Открытая сцена и хотя бы два выделенных видимых токена с правами управления.",
+    "changes": "Меняет только локальное выделение токенов. Игровые документы не изменяет.",
+    "category": "Токены",
+    "version": 1,
+    "system": "universal",
+    "rules": "unknown",
+    "author": "Foundry VTT Community Macros; адаптация Fate & Roll",
+    "license": "community-cc-by-sa",
+    "dependencies": [],
+    "path": "src/workshop-macros/review/community-select-stacked-token.js"
+  },
+  {
+    "id": "community-chat-dice-statistics",
+    "title": "Статистика кубиков в чате",
+    "originalTitle": "Average chat dice results",
+    "description": "Подсчитывает среднее, минимум и максимум активных кубиков выбранного типа в доступном чате.",
+    "details": "Адаптация Foundry VTT Community Macros, roll/average_roll_results.js, f6bf3ea2e42b8d0510d313bee8cecdc80a68fb2e. Учитывает message.rolls v14 и видимость сообщений, исключает отброшенные и переброшенные кубики. Не делает выводов о качестве случайности.",
+    "originalDescription": "Reads the chat log and reports the average of a specified die type.",
+    "instructions": "Укажите число граней и глубину истории от1 до500 сообщений. Откройте локальный отчёт. Новые броски не выполняются, более старая история не загружается.",
+    "requirements": "Доступные загруженные сообщения с бросками. Подходит игрокам и GM; скрытые от пользователя результаты пропускаются.",
+    "changes": "Только локальный отчёт по сообщениям. Не делает новых бросков и не публикует сообщения.",
+    "category": "Броски кубиков",
+    "version": 1,
+    "system": "universal",
+    "rules": "unknown",
+    "author": "Foundry VTT Community Macros; адаптация Fate & Roll",
+    "license": "community-cc-by-sa",
+    "dependencies": [],
+    "path": "src/workshop-macros/review/community-chat-dice-statistics.js"
   }
 ]
