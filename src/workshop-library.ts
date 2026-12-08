@@ -27,6 +27,8 @@ function entries(payload: WorkshopPackage): CatalogEntry[] {
     dependencies: entry.dependencies,
     descriptionSource: "Подготовлено для библиотеки Fate & Roll",
     analysis: {description:entry.details,requirements:[],changes:[entry.changes],partial:false,standalone:true},
+    executionInputs: entry.executionInputs,
+    requiresCanvas: entry.requiresCanvas,
     curatedId: entry.id,
     curatedVersion: entry.version,
   }));

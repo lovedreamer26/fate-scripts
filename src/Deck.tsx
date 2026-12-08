@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {invoke} from '@tauri-apps/api/core';
+import {useExecutionLauncher} from './ExecutionContext';
 import {stateLabel,useLiveBridge} from './LiveBridge';
 import { detectDependencies } from './dependencies';
 import { dependencyIds } from './catalog-cache.mjs';
@@ -21,6 +22,7 @@ export async function addToLaunchDeck(script: Entry) {
  return true;
 }
 export function Deck({scripts,onSelect}:{scripts:Entry[];onSelect:(id:string)=>void}){
+ const launchWithContext=useExecutionLauncher();
  const [error,setError]=useState('');
  const live=useLiveBridge();
  const starting=useRef(false);
@@ -60,7 +62,7 @@ ${warnings.join("\n")}
 
 Запустить макрос?`)) return;
      }
-     await invoke("live_enqueue",{scriptId:id,runId:crypto.randomUUID(),write:null});
+     await launchWithContext(id);
    }
    catch(error){setError(String(error));}
    finally{starting.current=false;setLaunching('');}

@@ -1,6 +1,8 @@
 # Fate Scripts
 
-Финальная сборка 2.0.1: библиотека Fate & Roll из 239 макросов. [Краткая инструкция](docs/FINAL_239_QUICKSTART.md) · [Аудит и фиксация](docs/LIBRARY_239_FREEZE.md) · [Полный перечень](docs/LIBRARY_239.md). Незавершённый Internet Scripts не включён.
+Fate Scripts2.1.0 — Fate Context Lite. [Инструкция](docs/FATE_CONTEXT_LITE_QUICKSTART.md).
+
+Основа2.0.1: библиотека Fate & Roll из 239 макросов. [Краткая инструкция](docs/FINAL_239_QUICKSTART.md) · [Аудит и фиксация](docs/LIBRARY_239_FREEZE.md) · [Полный перечень](docs/LIBRARY_239.md). Незавершённый Internet Scripts не включён.
 
 [Инструкция Arcane Workshop](docs/WORKSHOP_QUICKSTART.md) · [Лицензии и источники библиотеки](docs/WORKSHOP_LIBRARY.md)
 

@@ -321,3 +321,14 @@ main { min-width: 0; overflow: hidden; } .catalog > .toolbar { flex-wrap: wrap; 
 .bridge-token p { margin:8px 0 0; overflow-wrap:anywhere; }
 .workshop-code-pane:not([hidden]) { display:flex; flex:1; min-height:140px; padding:8px 12px 12px; }
 .workshop-code-pane .code { min-width:0; border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }
+
+/* Fate Context Lite — scoped controls, existing Arcane palette. */
+.execution-context {padding:16px;margin:12px 0;min-width:0;}
+.execution-context>summary {margin-bottom:12px;cursor:pointer;}
+.execution-context label,.context-dialog label {display:flex;flex-direction:column;gap:8px;margin:12px 0;min-width:0;}
+.execution-context input,.execution-context select,.context-dialog input,.context-dialog select {min-width:0;max-width:100%;box-sizing:border-box;}
+.execution-context input[type=checkbox],.context-dialog input[type=checkbox] {width:auto;align-self:flex-start;}
+.execution-context .toolbar,.context-dialog footer {display:flex;flex-wrap:wrap;gap:8px;}
+.context-overlay {position:fixed;inset:0;z-index:1500;background:#0009;display:grid;place-items:center;padding:16px;}
+.context-dialog {background:var(--panel,#191923);color:var(--text,#EAE8F2);border:1px solid #8B5CF6;border-radius:12px;padding:24px;width:min(560px,100%);max-height:85vh;overflow:auto;box-sizing:border-box;}
+.context-check-status {position:fixed;bottom:20px;right:20px;background:#242432;border:1px solid #8B5CF6;padding:12px;z-index:1501;border-radius:8px;}

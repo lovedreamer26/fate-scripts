@@ -16,6 +16,7 @@ struct Session {
     origin: String,
     world: String,
     world_title: Option<String>,
+    context_version: u8,
     key: String,
     identity: Option<(String, String)>,
     deadline: Instant,
@@ -144,12 +145,14 @@ impl Session {
                 .filter(|title| !title.is_empty() && title.chars().count() <= 256)
                 .map(str::to_owned);
             self.deadline = now + LIFETIME;
-            self.heartbeat = Some(now);
+            self.context_version = if message["contextVersion"] == 1 {1} else {0};
+        self.heartbeat = Some(now);
             return (StatusCode::OK, Some(json!({"token":active_token})));
         } else {
             return (StatusCode::FORBIDDEN, None);
         }
         self.expire(library, now);
+        self.context_version = if message["contextVersion"] == 1 {1} else {0};
         self.heartbeat = Some(now);
         match message["action"].as_str() {
             Some("revoke") => {
@@ -162,6 +165,7 @@ impl Session {
             }
             Some("heartbeat") => (StatusCode::NO_CONTENT, None),
             Some("poll") => {
+                if self.context_version != 1 && self.operation.as_ref().is_some_and(|op|op.request.request.as_ref().is_some_and(|p|p.get("execution").is_some())) { return (StatusCode::CONFLICT,None); }
                 if let Some(op) = self
                     .operation
                     .as_mut()
@@ -233,6 +237,45 @@ impl Session {
             _ => (StatusCode::BAD_REQUEST, None),
         }
     }
+}
+
+fn world_key(session: &Session) -> Result<String> {
+    let (server,_) = session.identity.as_ref().ok_or("Сначала выполните сопряжение GM")?;
+    Ok(json!([session.origin,session.world,server]).to_string())
+}
+
+fn check_execution(session:&Session,execution:&Value)->Result<()> {
+    if session.context_version!=1{return Err("Обновите Fate Scripts Bridge для поддержки контекста".into());}
+    if execution["worldKey"].as_str()!=Some(world_key(session)?.as_str()) {return Err("Контекст принадлежит другому игровому миру".into());}
+    if execution.to_string().len()>32768 || !execution["values"].is_object() || !execution["modes"].is_object(){return Err("Некорректный пакет параметров".into());}
+    Ok(())
+}
+
+pub fn execution_identity(state:&Live)->Result<Value> {
+    let guard=state.0.lock().map_err(|e|e.to_string())?;
+    let handle=guard.as_ref().ok_or("Сначала выполните сопряжение GM")?;
+    let slot=handle.lock().map_err(|e|e.to_string())?;
+    let session=slot.as_ref().ok_or("Bridge отключён")?;
+    if Instant::now()>=session.deadline{return Err("Сопряжение истекло".into());}
+    Ok(json!({"worldKey":world_key(session)?,"origin":session.origin,"worldId":session.world,"contextVersion":session.context_version}))
+}
+
+#[tauri::command]
+pub fn live_inspect_context(state:State<Live>,library:State<Library>,run_id:String,execution:Value)->Result<()> {
+    if !valid_id(&run_id){return Err("Некорректный ID проверки".into());}
+    let guard=state.0.lock().map_err(|e|e.to_string())?;
+    let handle=guard.as_ref().ok_or("Bridge не сопряжён")?;
+    let mut slot=handle.lock().map_err(|e|e.to_string())?;
+    let session=slot.as_mut().ok_or("Bridge отключён")?;
+    let now=Instant::now();session.expire(&library,now);
+    if session.status(now)!="connected" {return Err("Нет активного подключения GM".into());}
+    check_execution(session,&execution)?;
+    if session.operation.as_ref().is_some_and(|op|matches!(op.request.status,"waiting"|"claimed")){return Err("Bridge выполняет другую операцию".into());}
+    let used:bool=library.0.lock().map_err(|e|e.to_string())?.query_row("SELECT EXISTS(SELECT 1 FROM run_reports WHERE run_id=?1)",[&run_id],|r|r.get(0)).map_err(super::super::db_error)?;
+    if used{return Err("Проверка с этим ID уже зарегистрирована".into());}
+    let request=json!({"protocol":4,"runId":run_id,"origin":session.origin,"worldId":session.world,"serverId":session.identity.as_ref().map(|v|&v.0),"scriptId":"","name":"Проверка контекста UUID","action":"inspect","execution":execution});
+    session.operation=Some(Operation{script_id:String::new(),queued_at:now,write_authorized:false,deadline:now+RUN_TIMEOUT,request:Snapshot{run_id:Some(run_id),operation:"run".into(),status:"waiting",inventory:None,request:Some(request),result:None,persistence_error:None}});
+    Ok(())
 }
 
 fn valid_id(id: &str) -> bool {
@@ -348,6 +391,7 @@ pub async fn live_pair(
         origin,
         world,
         world_title: None,
+        context_version: 0,
         key: format!("Bearer {token}"),
         identity: None,
         deadline: Instant::now() + PAIR_TIMEOUT,
@@ -404,7 +448,7 @@ pub fn live_status(state: State<Live>) -> Result<Value> {
     };
     Ok(json!({
         "status":s.status(Instant::now()),"origin":s.origin,"worldId":s.world,"worldTitle":s.world_title,
-        "pairingIssue":s.pairing_issue,
+        "pairingIssue":s.pairing_issue,"contextVersion":s.context_version,
         "serverId":s.identity.as_ref().map(|entry| &entry.0),
         "operation":s.operation.as_ref().map(|op|json!({"scriptId":op.script_id,"snapshot":op.request})),
     }))
@@ -459,6 +503,7 @@ pub fn live_enqueue(
     script_id: String,
     run_id: String,
     write: Option<Value>,
+    execution: Option<Value>,
 ) -> Result<()> {
     if !valid_id(&run_id) {
         return Err("Некорректный ID операции".into());
@@ -513,6 +558,14 @@ pub fn live_enqueue(
     let mut p = json!({"protocol":4,"runId":run_id,"origin":session.origin,"worldId":session.world,
         "serverId":session.identity.as_ref().map(|value|&value.0),
         "scriptId":script_id,"name":script.name,"action":"test","code":script.code});
+    if write.is_none() {
+        let inputs=script.provenance.as_ref().and_then(|p|p.get("executionInputs"));
+        if let Some(inputs)=inputs.filter(|v|v.as_array().is_some_and(|v|!v.is_empty())) {
+            let provided=execution.as_ref().ok_or("Заполните параметры запуска макроса")?;
+            check_execution(session,provided)?;
+            p["execution"]=json!({"inputs":inputs,"values":provided["values"],"modes":provided["modes"],"requiresCanvas":script.provenance.as_ref().and_then(|p|p.get("requiresCanvas")).and_then(Value::as_bool).unwrap_or(false)});
+        } else if execution.is_some() {return Err("У макроса нет декларации параметров".into());}
+    }
     let operation = if let Some(write) = write {
         let linked: Option<(String, String, String, Option<String>)> = db.query_row(
             "SELECT server_origin,world_id,macro_id,last_code FROM foundry_links WHERE script_id=?1",
@@ -608,6 +661,7 @@ mod tests {
             origin: "http://localhost:30000".into(),
             world: "test".into(),
             world_title: None,
+        context_version: 0,
             key: "bootstrap".into(),
             identity: None,
             deadline: now + PAIR_TIMEOUT,

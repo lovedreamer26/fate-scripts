@@ -1,0 +1,204 @@
+{
+  "date": "2026-12-08",
+  "foundry": "14.361",
+  "system": "5.3.3",
+  "world": "test",
+  "results": [
+    {
+      "name": "Scene UUID",
+      "status": "PASS",
+      "evidence": {
+        "id": "target",
+        "status": "available",
+        "name": "[QA Context Lite] Scene",
+        "type": "Scene",
+        "uuid": "Scene.FavYc581qQIjL20u"
+      }
+    },
+    {
+      "name": "Actor UUID",
+      "status": "PASS",
+      "evidence": {
+        "id": "target",
+        "status": "available",
+        "name": "[QA Context Lite] Actor",
+        "type": "Actor",
+        "uuid": "Actor.sc61KGsOU2tzxOHg"
+      }
+    },
+    {
+      "name": "Token UUID",
+      "status": "PASS",
+      "evidence": {
+        "id": "target",
+        "status": "available",
+        "name": "[QA Context Lite] Actor",
+        "type": "Token",
+        "uuid": "Scene.FavYc581qQIjL20u.Token.nCh1hbdmCASi87xj"
+      }
+    },
+    {
+      "name": "Некорректный UUID",
+      "status": "PASS",
+      "evidence": {
+        "target": "Объект не найден или удалён: укажите новый UUID"
+      }
+    },
+    {
+      "name": "Неверный тип",
+      "status": "PASS",
+      "evidence": {
+        "target": "UUID указывает на другой тип документа"
+      }
+    },
+    {
+      "name": "Изоляция мира",
+      "status": "PASS",
+      "evidence": "Чужой worldKey отклонён до отправки"
+    },
+    {
+      "name": "Изменение неактивной сцены",
+      "status": "PASS",
+      "evidence": {
+        "scene": "Scene.FavYc581qQIjL20u",
+        "darkness": 0.37
+      }
+    },
+    {
+      "name": "Лечение актёра",
+      "status": "PASS",
+      "evidence": {
+        "actor": "Actor.sc61KGsOU2tzxOHg",
+        "hp": 9
+      }
+    },
+    {
+      "name": "Временные хиты",
+      "status": "PASS",
+      "evidence": {
+        "actor": "Actor.sc61KGsOU2tzxOHg",
+        "temp": 7
+      }
+    },
+    {
+      "name": "Видимость токена",
+      "status": "PASS",
+      "evidence": {
+        "token": "Scene.FavYc581qQIjL20u.Token.nCh1hbdmCASi87xj",
+        "hidden": true
+      }
+    },
+    {
+      "name": "Состояние наложить/снять",
+      "status": "PASS",
+      "evidence": "Наложение вернуло active=true; снятие после ограничения 1500мс вернуло active=false. Автоповтора неизвестных операций не было."
+    },
+    {
+      "name": "Сохранение значений SQLite",
+      "status": "PASS",
+      "evidence": {
+        "payload": {
+          "bindings": {
+            "actor": "uuid"
+          },
+          "values": {
+            "actor": "Actor.sc61KGsOU2tzxOHg",
+            "amount": 9
+          }
+        },
+        "revision": 1
+      }
+    },
+    {
+      "name": "Панель: запуск сохранённых параметров и защита двойного клика",
+      "status": "PASS",
+      "evidence": {
+        "durationMs": 0,
+        "logs": [],
+        "note": "Вызов execute завершился; внутренние ошибки Foundry могут не пробрасываться.",
+        "result": "{\"actor\":\"Actor.sc61KGsOU2tzxOHg\",\"temp\":9}",
+        "runId": "d5ee0f76-e4f9-4fc2-a1b3-2a632d0cf09f",
+        "startedAt": "2026-12-08T09:45:02.166Z",
+        "status": "returned",
+        "worldId": "test"
+      }
+    },
+    {
+      "name": "Форма и отмена без отправки",
+      "status": "PASS",
+      "evidence": "Форма показала только Персонаж/Количество лечения; отмена не создала операцию"
+    },
+    {
+      "name": "Форма: подтверждение и результат в кнопке",
+      "status": "PASS",
+      "evidence": {
+        "durationMs": 26,
+        "logs": [],
+        "note": "Вызов execute завершился; внутренние ошибки Foundry могут не пробрасываться.",
+        "result": "{\"actor\":\"Actor.sc61KGsOU2tzxOHg\",\"hp\":11}",
+        "runId": "35d0f061-1f2b-4072-9ae5-4889b709e14d",
+        "startedAt": "2026-12-08T09:45:07.169Z",
+        "status": "returned",
+        "worldId": "test"
+      }
+    },
+    {
+      "name": "Активная сцена и текущие выделенные токены",
+      "status": "PASS",
+      "evidence": {
+        "scene": "Scene.FavYc581qQIjL20u",
+        "selected": [
+          "Scene.FavYc581qQIjL20u.Token.nCh1hbdmCASi87xj"
+        ]
+      }
+    },
+    {
+      "name": "Старый макрос без декларации",
+      "status": "PASS",
+      "evidence": "Macro.execute(scope) сохранён; fateContext не добавлен"
+    },
+    {
+      "name": "Отдельное окно: общая SQLite привязка",
+      "status": "PASS",
+      "evidence": "Отдельный WebView2 загрузил SQLite amount=9; макрос сохранил больший temp=10"
+    },
+    {
+      "name": "Перезапуск: сохранность привязок и журнала",
+      "status": "PASS",
+      "evidence": "Тот же SQLite профиль; 6 наборов настроек побайтно эквивалентны, прежние отчёты доступны после нового сопряжения GM."
+    },
+    {
+      "name": "Некорректная строка UUID в реальном Bridge",
+      "status": "PASS",
+      "evidence": {
+        "actor": "Некорректный UUID документа мира"
+      }
+    },
+    {
+      "name": "Удалённая привязка запрашивает новый UUID",
+      "status": "PASS",
+      "evidence": "Bridge отклонил удалённый Actor; форма показала ошибку, после отмены последней операцией осталась readonly проверка."
+    },
+    {
+      "name": "Пять типов параметров в настольной форме",
+      "status": "PASS",
+      "evidence": {
+        "actor": "Actor.sc61KGsOU2tzxOHg",
+        "text": "QA",
+        "n": 0,
+        "b": false,
+        "s": "two"
+      }
+    }
+  ],
+  "installer": {
+    "status": "PASS",
+    "oldVersion": "2.0.1",
+    "newVersion": "2.1.0",
+    "installedExecutableHash": "185A52023AFA446FFBBEA78AE42ED437E23169B374A4C1A7850178739BF88CF7",
+    "bundleMarker": "NSIS (_TYPE_VAR_NSS)",
+    "realUserDatabaseUntouched": true,
+    "sentinelPreserved": true,
+    "releaseApplicationLaunched": false
+  }
+}

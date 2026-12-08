@@ -1,3 +1,17 @@
+# Fate Context Lite — завершено,2026-12-08
+
+Актуальная копия:`work/context-lite`, ветка`feature/context-lite`, база505c02e, адаптеры0dfe708. Не использовать незавершённый Internet Scripts из work/increment-O. Субагенты запрещены, Context Mode обязателен.
+
+Приложение2.1.0, Bridge0.3.0, SQLite10, библиотека v3 —239 записей. Реализованы глобальные/индивидуальные UUID, режимыuuid/global/prompt/active/selected,5 типов параметров, общий launcher основного и отдельного Deck, отдельный scope.fateContext, readonly проверка через существующий protocol4, capability contextVersion1, world/server isolation иCAS. Пять существующих адаптеров сохраняют legacy fallback. Протокол авторизации и подтверждения записи сохранены.
+
+Приёмка:12/12 обязательных сценариев PASS,22 дополнительных/детализированных проверки PASS. Foundry14.361,dnd5e5.3.3,мир test.79JS+12Rust PASS;TypeScript/Vite/nativedebug/release PASS. Перезапуск:6 наборов привязок и32 отчёта сохранены. Миграция9→10:4 скрипта/5 версий ивсе старые таблицы сохранены,backup9проверен. NSIS2.0.1→2.1.0 в отдельной папке PASS,реальные данные нетронуты,регистрация восстановлена. См.ACCEPTANCE_WINDOWS.md иdocs/FATE_CONTEXT_LITE_ACCEPTANCE.json.
+
+Артефакты:outputs/Fate-Scripts-v2.1.0-context-lite (Setup.exe,BridgeZIP,sourceZIP,инструкция,отчёт,контрольные суммы,скриншоты). Не опубликовано. Следующий шаг только по запросу пользователя:публикация2.1.0 вGitHub/FateHub или исправление конкретного дефекта.
+
+QA-инструменты исырые логи вкорневом work/context-lite-*.mjs,*.log. Изолированный профиль указан вwork/context-lite-qa-connected.json (не включать файлы состояния сопряжения врелиз). Новые документы Foundry имеют префикс[QA Context Lite],UUIDвwork/context-lite-fixture.json; рабочие макросы пользователя неменялись. Текущий установленный Bridge0.3.0, резервная копияпрежнегоwork/bridge-before-context-lite.
+
+--- Предыдущий журнал ---
+
 # Состояние проекта
 
 25 ноября 2026 г. **IN PROGRESS.** Диагностический канал подтверждён в реальном Foundry 14.361. Приёмка двунаправленной интеграции и релиза впереди.

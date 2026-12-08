@@ -38,7 +38,7 @@ async function send(pairing, identity, message) {
     method:"POST", credentials:"omit", redirect:"error", cache:"no-store",
     signal:AbortSignal.timeout(5000),
     headers:{Authorization:`Bearer ${match[2]}`,"Content-Type":"application/json"},
-    body:JSON.stringify({...identity,...message}),
+    body:JSON.stringify({...identity,...message,contextVersion:1}),
   });
 }
 

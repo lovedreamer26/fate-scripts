@@ -11,6 +11,8 @@ const text = z.string().trim().min(1).max(2000);
 const code = z.string().min(1).max(100_000);
 const version = z.number().int().min(1).max(1_000_000);
 const rowSchema = z.strictObject({
+  executionInputs: z.array(z.strictObject({id:z.string().regex(/^[a-z][a-zA-Z0-9_]{0,47}$/),label:text,type:z.enum(["text","number","uuid","boolean","select"]),required:z.boolean(),documentType:z.enum(["Scene","Actor","Token"]).optional(),default:z.union([z.string(),z.number(),z.boolean()]).optional(),min:z.number().optional(),max:z.number().optional(),options:z.array(z.strictObject({value:z.string(),label:text})).max(32).optional()})).max(16).optional(),
+  requiresCanvas:z.boolean().optional(),
   id, version,
   title: text, originalTitle: text,
   description: text, details: text, originalDescription: text,

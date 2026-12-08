@@ -2,6 +2,7 @@ mod bridge;
 mod catalog_cache;
 mod deck_settings;
 mod library_backup;
+mod execution_context;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -46,7 +47,7 @@ fn db_error(error: rusqlite::Error) -> String {
     error.to_string()
 }
 
-const DATABASE_VERSION: i64 = 9;
+const DATABASE_VERSION: i64 = 10;
 
 fn migrate(
     connection: &mut Connection,
@@ -105,6 +106,9 @@ fn migrate(
     }
     if version < 9 {
         transaction.execute_batch(include_str!("migration9.sql"))?;
+    }
+    if version < 10 {
+        transaction.execute_batch(include_str!("migration10.sql"))?;
     }
     transaction.commit()?;
     Ok(())
@@ -736,6 +740,9 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            execution_context::load_execution_context,
+            execution_context::save_execution_context,
+            bridge::live::live_inspect_context,
             deck_settings::load_deck,
             deck_settings::save_deck,
             catalog_cache::load_catalog,

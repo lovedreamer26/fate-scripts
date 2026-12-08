@@ -11,6 +11,7 @@ import { worldMatches } from "./deck-tools.mjs";
 import { readCatalog, replaceRepository, dependencyIds } from "./catalog-cache.mjs";
 import { repositoryName, filterCatalog, dependencyStatus, type ModuleSnapshot } from "./catalog-tools.mjs";
 import { StrictMode, useEffect, useRef, useState } from "react";
+import {ExecutionProvider,ContextSettings,useExecutionLauncher} from "./ExecutionContext";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { z } from "zod";
@@ -323,6 +324,7 @@ function storedIds(key: string): string[] {
 }
 
 function App() {
+  const launchWithContext=useExecutionLauncher();
   const connection = useLiveBridge();
   const [storedFolders, setStoredFolders] = useState<{world: string; path: string}[]>([]);
   const [newFolder, setNewFolder] = useState("");
@@ -671,7 +673,7 @@ function App() {
       const modules = dependencyStatus([...dependencyIds(entry.dependencies ?? ""),...inferred],inventory,connection.origin ?? "",connection.worldId ?? "");
       const missing = modules.filter(module=>module.status!=="active").map(module=>module.id);
       if (missing.length && !confirm(`Требуется проверить модули: ${missing.join(", ")}. Запустить макрос?`)) return;
-      await invoke("live_enqueue",{scriptId:entry.id,runId:crypto.randomUUID(),write:null});
+      await launchWithContext(entry.id);
     } catch(error) {setMessage(report(error));}
   }
   useEffect(() => {
@@ -830,7 +832,7 @@ function App() {
     }}/><FoundryReceiver onImport={refresh}/><FoundryWriter script={script}/><FoundryRunner script={script} inventory={inventory}/></details>
       <details><summary>Общие</summary><p>Язык интерфейса: русский</p><label>Размер шрифта редактора <select value={editorFont} onChange={event=>{setEditorFont(Number(event.target.value));localStorage.setItem("fate-scripts.editor-font",event.target.value);}}>{Array.from({length:19},(_,i)=>i+10).map(size=><option key={size}>{size}</option>)}</select></label></details>
       <details><summary>GitHub</summary><button onClick={()=>{setGithubMode(true);setPage("ready");}}>Открыть источники и поиск GitHub</button></details>
-      <details><summary>О программе</summary><p>Fate Scripts 2.0.1 · Arcane Workshop · Fate &amp; Roll</p><p>Лицензии макросов доступны в карточках готовой библиотеки.</p></details>
+      <details><summary>О программе</summary><p>Fate Scripts 2.1.0 · Arcane Workshop · Context Lite · Fate &amp; Roll</p><p>Лицензии макросов доступны в карточках готовой библиотеки.</p></details>
     </section> : page==="home" ? <section className="workspace workshop-section">
       <h1>Главная</h1>
       <div className="workshop-shortcuts">{workshopSections.slice(1,5).map(([key,label,Icon],index)=><button key={key} onClick={()=>{setPage(key);if(key==="ready")setGithubMode(false);}}><Icon size={26} aria-hidden="true"/><strong>{label}</strong><small>{workshopShortcuts[index]}</small></button>)}</div>
@@ -1029,6 +1031,7 @@ function App() {
           const field = key as keyof typeof fields;
           return <label key={key}>{label}<input value={script[field]} onChange={(event) => edit({ ...script, [field]: event.target.value })} /></label>;
         })}<label>Версия Foundry<input value={script.foundryVersion ?? ""} onChange={e=>edit({...script,foundryVersion:e.target.value})}/></label></div>{script.provenance && <small>{script.provenance.author} · {script.provenance.license} · {catalogSourceUrl(script.provenance)}</small>}</section>}
+        {script.provenance?.executionInputs?.length ? <ContextSettings key={script.id} scriptId={script.id}/> : null}
         {editorTab==="dependencies" && <section className="workshop-section"><label>ID модулей <input value={script.dependencies ?? ""} onChange={e=>edit({...script,dependencies:e.target.value})}/></label><p>{script.provenance?.dependencies?.join(", ") || "Подтверждённых зависимостей в карточке нет."}</p></section>}
         {exchange && <section className="exchange">
           <input aria-label="Задача для ChatGPT" placeholder="Что должен сделать ChatGPT" value={requirements} onChange={(event) => setRequirements(event.target.value)} />
@@ -1105,4 +1108,4 @@ function DetachedDeck(){
  useEffect(()=>{let active=true; const refresh=()=>void invoke<Script[]>("list_scripts").then(rows=>{if(active)setScripts(rows)}).catch(e=>{if(active)setError(report(e))});refresh();window.addEventListener("focus",refresh);return()=>{active=false;window.removeEventListener("focus",refresh)}},[]);
  return <section className="detached-deck"><div className="toolbar"><label><input type="checkbox" checked={top} onChange={e=>{const value=e.target.checked;void invoke("deck_always_on_top",{enabled:value}).then(()=>setTop(value)).catch(e=>setError(report(e)))}}/>Поверх окон</label><button onClick={()=>void invoke<Script[]>("list_scripts").then(setScripts).catch(e=>setError(report(e)))}>Обновить библиотеку</button></div><p role="status">{error}</p><LiveBridge/><RunConsole/><Deck scripts={scripts} onSelect={setSelected}/><h2>{scripts.find(s=>s.id===selected)?.name??"Выберите скрипт"}</h2><FoundryRunner script={scripts.find(s=>s.id===selected)} inventory={null}/></section>
 }
-createRoot(document.getElementById("root")!).render(<StrictMode>{getCurrentWindow().label==="deck"?<DetachedDeck/>:<App/>}</StrictMode>);
+createRoot(document.getElementById("root")!).render(<StrictMode><ExecutionProvider>{getCurrentWindow().label==="deck"?<DetachedDeck/>:<App/>}</ExecutionProvider></StrictMode>);

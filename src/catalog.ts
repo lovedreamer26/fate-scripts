@@ -15,6 +15,7 @@ export type CatalogEntry = {
   documentationPaths?: string[]; documentationKey?: string; wiki?: boolean;
   sourceMetadata?: Metadata; documentedMetadata?: Metadata; descriptionSource?: string;
   rulesEdition?: "2014" | "2024" | "both";
+  executionInputs?: import("../bridge/fate-scripts-bridge/context.mjs").ExecutionInput[]; requiresCanvas?: boolean;
   curatedId?: string; curatedVersion?: number; sourceUrl?: string;
 };
 

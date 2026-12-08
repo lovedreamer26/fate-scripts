@@ -1,7 +1,7 @@
 {
   "format": "fate-roll.workshop",
   "schema": 1,
-  "version": 2,
+  "version": 3,
   "licenses": {
     "fate-roll-mit": {
       "spdx": "MIT",
@@ -2620,20 +2620,39 @@
       "description": "Даёт выбранным персонажам указанные временные хиты, если их текущий запас ниже.",
       "details": "Новый запас заменяет более низкий. Больший запас сохраняется, поэтому временные хиты не складываются.",
       "originalDescription": "Даёт выбранным персонажам указанные временные хиты, если их текущий запас ниже.",
-      "instructions": "Выделите получателей на сцене, укажите размер запаса и подтвердите.",
+      "instructions": "Выделите получателей на сцене, укажите размер запаса и подтвердите. В Fate Scripts доступны заявленные параметры и привязка UUID; обычный запуск в Foundry сохраняется.",
       "requirements": "GM, активная сцена и выбранные токены.",
       "changes": "Обновляет поле временных хитов получателей при увеличении.",
       "system": "dnd5e",
       "rules": "both",
       "dependencies": [],
       "path": "src/workshop-macros/mechanics/temporary-hp-floor.js",
-      "version": 1,
+      "version": 2,
       "author": "Fate & Roll",
       "license": "fate-roll-mit",
       "repo": "lovedreamer26/fate-scripts",
-      "commit": "2ed148667adb289dcaf38b9d2cad1475bc5f55de",
-      "code": "if (game.system.id !== \"dnd5e\") return ui.notifications.warn(\"Этот макрос предназначен для D&D 5e.\");\nif (!game.user.isGM) return ui.notifications.warn(\"Эта операция доступна мастеру.\");\nconst actors = [...new Map((canvas.tokens?.controlled ?? [])\n  .filter(token => token.actor).map(token => [token.actor.uuid, token.actor])).values()];\nif (!actors.length) return ui.notifications.warn(\"Выделите хотя бы один токен с персонажем.\");\nconst dialog = foundry.applications.api.DialogV2;\n\nconst floor = await dialog.prompt({\n  window:{title:\"Выдать временные хиты\"},\n  content:'<label>Размер запаса <input name=\"amount\" type=\"number\" min=\"1\" step=\"1\" required></label>',\n  ok:{label:\"Выдать\",callback:(_event,button)=>button.form.elements.amount.valueAsNumber},rejectClose:false\n});\nif (!Number.isSafeInteger(floor)||floor<1) return;\nlet updated=0;\nfor (const actor of actors) {\n  const hp=actor.system.attributes?.hp;\n  if (!hp || !Number.isFinite(hp.temp ?? 0) || (hp.temp ?? 0)>=floor) continue;\n  try {await actor.update({\"system.attributes.hp.temp\":floor});updated++;}\n  catch {ui.notifications.warn(\"Одно из обновлений не применилось.\");}\n}\nui.notifications.info(`Персонажей обновлено: ${updated}.`);\n",
-      "sourceHash": "63be15ace451be43ea006a787dabb544ee16de208c51dd5c310131db6502faac"
+      "commit": "0dfe708a502f1515ee02b57869744c379f7d15b7",
+      "code": "// Fate Context Lite: explicit scope only; legacy invocation below is preserved.\r\nif (typeof scope !== \"undefined\" && scope.fateContext) {\r\n const ctx=scope.fateContext;\r\n if (!game.user.isGM || ctx.worldId!==game.world.id) throw Error(\"Контекст мира или права GM изменились.\");\r\n if (game.system.id !== \"dnd5e\") throw Error(\"Требуется D&D 5e.\");\r\n const actor=ctx.documents.actor, hp=actor.system.attributes?.hp;\r\n if (!hp || !Number.isFinite(hp.temp ?? 0)) throw Error(\"У персонажа нет доступных хитов.\");\r\n const value=Math.max(hp.temp ?? 0,ctx.values.amount);\r\n await actor.update({\"system.attributes.hp.temp\":value});\r\n return JSON.stringify({actor:actor.uuid,temp:value});\r\n}\r\n\r\nif (game.system.id !== \"dnd5e\") return ui.notifications.warn(\"Этот макрос предназначен для D&D 5e.\");\r\nif (!game.user.isGM) return ui.notifications.warn(\"Эта операция доступна мастеру.\");\r\nconst actors = [...new Map((canvas.tokens?.controlled ?? [])\r\n  .filter(token => token.actor).map(token => [token.actor.uuid, token.actor])).values()];\r\nif (!actors.length) return ui.notifications.warn(\"Выделите хотя бы один токен с персонажем.\");\r\nconst dialog = foundry.applications.api.DialogV2;\r\n\r\nconst floor = await dialog.prompt({\r\n  window:{title:\"Выдать временные хиты\"},\r\n  content:'<label>Размер запаса <input name=\"amount\" type=\"number\" min=\"1\" step=\"1\" required></label>',\r\n  ok:{label:\"Выдать\",callback:(_event,button)=>button.form.elements.amount.valueAsNumber},rejectClose:false\r\n});\r\nif (!Number.isSafeInteger(floor)||floor<1) return;\r\nlet updated=0;\r\nfor (const actor of actors) {\r\n  const hp=actor.system.attributes?.hp;\r\n  if (!hp || !Number.isFinite(hp.temp ?? 0) || (hp.temp ?? 0)>=floor) continue;\r\n  try {await actor.update({\"system.attributes.hp.temp\":floor});updated++;}\r\n  catch {ui.notifications.warn(\"Одно из обновлений не применилось.\");}\r\n}\r\nui.notifications.info(`Персонажей обновлено: ${updated}.`);\r\n",
+      "sourceHash": "6f6e55809884204fd1dae1b5339ed503400835b1048e6b20933e82dad668eaf7",
+      "executionInputs": [
+        {
+          "id": "actor",
+          "label": "Персонаж",
+          "type": "uuid",
+          "documentType": "Actor",
+          "required": true
+        },
+        {
+          "id": "amount",
+          "label": "Минимум временных хитов",
+          "type": "number",
+          "required": true,
+          "default": 5,
+          "min": 1,
+          "max": 100000
+        }
+      ],
+      "requiresCanvas": false
     },
     {
       "id": "batch-condition-control",
@@ -2643,20 +2662,54 @@
       "description": "Применяет или снимает выбранное состояние через штатный API Foundry.",
       "details": "Использует список состояний, зарегистрированных в мире. Мастер указывает, должно ли состояние присутствовать. Команда не инвертирует состояния случайно при смешанном выборе.",
       "originalDescription": "Применяет или снимает выбранное состояние через штатный API Foundry.",
-      "instructions": "Выделите токены, выберите состояние и действие, затем подтвердите.",
+      "instructions": "Выделите токены, выберите состояние и действие, затем подтвердите. В Fate Scripts доступны заявленные параметры и привязка UUID; обычный запуск в Foundry сохраняется.",
       "requirements": "GM и выбранные токены. Поддержка зависит от типа персонажа и состояния.",
       "changes": "Меняет выбранное состояние. При применении система может снять другое состояние из той же взаимоисключающей группы.",
       "system": "dnd5e",
       "rules": "both",
       "dependencies": [],
       "path": "src/workshop-macros/mechanics/batch-condition-control.js",
-      "version": 1,
+      "version": 2,
       "author": "Fate & Roll",
       "license": "fate-roll-mit",
       "repo": "lovedreamer26/fate-scripts",
-      "commit": "2ed148667adb289dcaf38b9d2cad1475bc5f55de",
-      "code": "if (game.system.id !== \"dnd5e\") return ui.notifications.warn(\"Этот макрос предназначен для D&D 5e.\");\nif (!game.user.isGM) return ui.notifications.warn(\"Эта операция доступна мастеру.\");\nconst actors = [...new Map((canvas.tokens?.controlled ?? [])\n  .filter(token => token.actor).map(token => [token.actor.uuid, token.actor])).values()];\nif (!actors.length) return ui.notifications.warn(\"Выделите хотя бы один токен с персонажем.\");\nconst dialog = foundry.applications.api.DialogV2;\nconst escape = value => foundry.utils.escapeHTML(String(value));\n\nconst effects = CONFIG.statusEffects.filter(effect=>effect.id && effect.name);\nif (!effects.length) return ui.notifications.warn(\"Нет зарегистрированных состояний.\");\nconst input = await dialog.prompt({\n  window:{title:\"Состояние выбранных персонажей\"},\n  content:`<label>Состояние <select name=\"effect\">${effects.map(effect=>`<option value=\"${escape(effect.id)}\">${escape(game.i18n.localize(effect.name))}</option>`).join(\"\")}</select></label><label>Действие <select name=\"mode\"><option value=\"add\">Применить</option><option value=\"remove\">Снять</option></select></label>`,\n  ok:{label:\"Подтвердить\",callback:(_event,button)=>({id:button.form.elements.effect.value,active:button.form.elements.mode.value===\"add\"})},rejectClose:false\n});\nif (!effects.some(effect=>effect.id===input?.id)) return;\nlet updated=0;\nfor (const actor of actors) {\n  try {await actor.toggleStatusEffect(input.id,{active:input.active});updated++;}\n  catch {ui.notifications.warn(\"Не удалось обработать состояние одного персонажа.\");}\n}\nui.notifications.info(`Обработано персонажей: ${updated}.`);\n",
-      "sourceHash": "bc1a3b324281f025fc1c9cc3983090777f0c1e8a878e22ddfc6e86efe525c836"
+      "commit": "0dfe708a502f1515ee02b57869744c379f7d15b7",
+      "code": "// Fate Context Lite: explicit scope only; legacy invocation below is preserved.\r\nif (typeof scope !== \"undefined\" && scope.fateContext) {\r\n const ctx=scope.fateContext;\r\n if (!game.user.isGM || ctx.worldId!==game.world.id) throw Error(\"Контекст мира или права GM изменились.\");\r\n if (game.system.id !== \"dnd5e\") throw Error(\"Требуется D&D 5e.\");\r\n const actor=ctx.documents.actor, id=ctx.values.condition;\r\n if (!CONFIG.statusEffects.some(effect=>effect.id===id)) throw Error(\"Неизвестный идентификатор состояния.\");\r\n await actor.toggleStatusEffect(id,{active:ctx.values.action===\"apply\"});\r\n return JSON.stringify({actor:actor.uuid,condition:id,active:actor.statuses.has(id)});\r\n}\r\n\r\nif (game.system.id !== \"dnd5e\") return ui.notifications.warn(\"Этот макрос предназначен для D&D 5e.\");\r\nif (!game.user.isGM) return ui.notifications.warn(\"Эта операция доступна мастеру.\");\r\nconst actors = [...new Map((canvas.tokens?.controlled ?? [])\r\n  .filter(token => token.actor).map(token => [token.actor.uuid, token.actor])).values()];\r\nif (!actors.length) return ui.notifications.warn(\"Выделите хотя бы один токен с персонажем.\");\r\nconst dialog = foundry.applications.api.DialogV2;\r\nconst escape = value => foundry.utils.escapeHTML(String(value));\r\n\r\nconst effects = CONFIG.statusEffects.filter(effect=>effect.id && effect.name);\r\nif (!effects.length) return ui.notifications.warn(\"Нет зарегистрированных состояний.\");\r\nconst input = await dialog.prompt({\r\n  window:{title:\"Состояние выбранных персонажей\"},\r\n  content:`<label>Состояние <select name=\"effect\">${effects.map(effect=>`<option value=\"${escape(effect.id)}\">${escape(game.i18n.localize(effect.name))}</option>`).join(\"\")}</select></label><label>Действие <select name=\"mode\"><option value=\"add\">Применить</option><option value=\"remove\">Снять</option></select></label>`,\r\n  ok:{label:\"Подтвердить\",callback:(_event,button)=>({id:button.form.elements.effect.value,active:button.form.elements.mode.value===\"add\"})},rejectClose:false\r\n});\r\nif (!effects.some(effect=>effect.id===input?.id)) return;\r\nlet updated=0;\r\nfor (const actor of actors) {\r\n  try {await actor.toggleStatusEffect(input.id,{active:input.active});updated++;}\r\n  catch {ui.notifications.warn(\"Не удалось обработать состояние одного персонажа.\");}\r\n}\r\nui.notifications.info(`Обработано персонажей: ${updated}.`);\r\n",
+      "sourceHash": "7ca22ac20cb5a97b85331e6d5bd28946a2a179c80f2406224e4ca7dcb138491a",
+      "executionInputs": [
+        {
+          "id": "actor",
+          "label": "Персонаж",
+          "type": "uuid",
+          "documentType": "Actor",
+          "required": true
+        },
+        {
+          "id": "condition",
+          "label": "Идентификатор состояния (например prone)",
+          "type": "text",
+          "required": true,
+          "default": "prone"
+        },
+        {
+          "id": "action",
+          "label": "Действие",
+          "type": "select",
+          "required": true,
+          "default": "apply",
+          "options": [
+            {
+              "value": "apply",
+              "label": "Наложить"
+            },
+            {
+              "value": "remove",
+              "label": "Снять"
+            }
+          ]
+        }
+      ],
+      "requiresCanvas": false
     },
     {
       "id": "death-save-current-actor",
@@ -3379,20 +3432,39 @@
       "description": "Распределяет единый запас лечения между выбранными получателями вручную.",
       "details": "Мастер задаёт бюджет и число хитов для каждого персонажа. Макрос ограничивает ввод текущим дефицитом и не позволяет превысить общий бюджет. Получатели с изменившимися после открытия хитов пропускаются.",
       "originalDescription": "Распределяет единый запас лечения между выбранными получателями вручную.",
-      "instructions": "Выделите получателей эффекта, укажите бюджет и распределите лечение в полях.",
+      "instructions": "Выделите получателей эффекта, укажите бюджет и распределите лечение в полях. В Fate Scripts доступны заявленные параметры и привязка UUID; обычный запуск в Foundry сохраняется.",
       "requirements": "GM и выделенные токены с числовыми текущими и максимальными хитами.",
       "changes": "Восстанавливает согласованное число текущих хитов. Временные хиты остаются прежними.",
       "system": "dnd5e",
       "rules": "both",
       "dependencies": [],
       "path": "src/workshop-macros/mechanics/tablekit-heal-shared-budget.js",
-      "version": 1,
+      "version": 2,
       "author": "Fate & Roll",
       "license": "fate-roll-mit",
       "repo": "lovedreamer26/fate-scripts",
-      "commit": "2ed148667adb289dcaf38b9d2cad1475bc5f55de",
-      "code": "if (game.system.id !== \"dnd5e\") return ui.notifications.warn(\"Этот макрос предназначен для D&D 5e.\");\nif (!game.user.isGM) return ui.notifications.warn(\"Эта операция доступна мастеру.\");\nconst actors = [...new Map((canvas.tokens?.controlled ?? [])\n  .filter(token => token.actor).map(token => [token.actor.uuid, token.actor])).values()];\nif (!actors.length) return ui.notifications.warn(\"Выделите хотя бы один токен с персонажем.\");\nconst dialog = foundry.applications.api.DialogV2;\nconst escape = value => foundry.utils.escapeHTML(String(value));\n\nconst list=actors.flatMap(actor=>{\n  const {value,max}=actor.system.attributes?.hp ?? {};\n  return Number.isSafeInteger(value)&&Number.isSafeInteger(max)&&value<max?[{actor,value,max}]:[];\n});\nif (!list.length) return ui.notifications.info(\"Среди выбранных нет раненых персонажей.\");\nif (list.length>24) return ui.notifications.warn(\"Выделите не больше 24 раненых персонажей за один раз.\");\nconst input=await dialog.prompt({\n  window:{title:\"Общий запас лечения\"},\n  content:`<label>Общий бюджет <input name=\"budget\" type=\"number\" min=\"1\" max=\"9999\" required></label>\n    ${list.map(({actor,value,max},index)=>`<label>${escape(actor.name)} (${value}/${max}) <input name=\"p${index}\" type=\"number\" value=\"0\" min=\"0\" max=\"${max-value}\" required></label>`).join(\"\")}`,\n  ok:{label:\"Распределить\",callback:(_e,button)=>({\n    budget:button.form.elements.budget.valueAsNumber,\n    amounts:list.map((_,index)=>button.form.elements[`p${index}`].valueAsNumber),\n  })},rejectClose:false\n});\nif (!input || !Number.isSafeInteger(input.budget) || input.budget<1 || input.budget>9999) return;\nconst total=input.amounts.reduce((sum,value)=>sum+value,0);\nif (!total || total>input.budget || input.amounts.some((n,i)=>!Number.isSafeInteger(n)||n<0||n>list[i].max-list[i].value))\n  return ui.notifications.warn(\"Проверьте бюджет и пределы лечения.\");\nlet applied=0;\nfor (const [index,{actor,value,max}] of list.entries()) {\n  const amount=input.amounts[index];\n  const hp=actor.system.attributes?.hp;\n  if (!amount || hp?.value!==value || hp.max!==max) continue;\n  try { await actor.update({\"system.attributes.hp.value\":value+amount}); applied+=amount; }\n  catch {ui.notifications.warn(\"Одно из обновлений не применилось.\");}\n}\nui.notifications.info(`Восстановлено ${applied} хитов из ${total}, запланированных к распределению.`);\n",
-      "sourceHash": "0e0fa899d4596ac0557f3ceab22bcf0d3756f789025f8998593f7c07ae98cfd9"
+      "commit": "0dfe708a502f1515ee02b57869744c379f7d15b7",
+      "code": "// Fate Context Lite: explicit scope only; legacy invocation below is preserved.\r\nif (typeof scope !== \"undefined\" && scope.fateContext) {\r\n const ctx=scope.fateContext;\r\n if (!game.user.isGM || ctx.worldId!==game.world.id) throw Error(\"Контекст мира или права GM изменились.\");\r\n if (game.system.id !== \"dnd5e\") throw Error(\"Требуется D&D 5e.\");\r\n const actor=ctx.documents.actor, hp=actor.system.attributes?.hp;\r\n if (!hp || !Number.isFinite(hp.value) || !Number.isFinite(hp.max)) throw Error(\"У персонажа нет доступных хитов.\");\r\n const value=Math.min(hp.max,hp.value+ctx.values.amount);\r\n await actor.update({\"system.attributes.hp.value\":value});\r\n return JSON.stringify({actor:actor.uuid,hp:value});\r\n}\r\n\r\nif (game.system.id !== \"dnd5e\") return ui.notifications.warn(\"Этот макрос предназначен для D&D 5e.\");\r\nif (!game.user.isGM) return ui.notifications.warn(\"Эта операция доступна мастеру.\");\r\nconst actors = [...new Map((canvas.tokens?.controlled ?? [])\r\n  .filter(token => token.actor).map(token => [token.actor.uuid, token.actor])).values()];\r\nif (!actors.length) return ui.notifications.warn(\"Выделите хотя бы один токен с персонажем.\");\r\nconst dialog = foundry.applications.api.DialogV2;\r\nconst escape = value => foundry.utils.escapeHTML(String(value));\r\n\r\nconst list=actors.flatMap(actor=>{\r\n  const {value,max}=actor.system.attributes?.hp ?? {};\r\n  return Number.isSafeInteger(value)&&Number.isSafeInteger(max)&&value<max?[{actor,value,max}]:[];\r\n});\r\nif (!list.length) return ui.notifications.info(\"Среди выбранных нет раненых персонажей.\");\r\nif (list.length>24) return ui.notifications.warn(\"Выделите не больше 24 раненых персонажей за один раз.\");\r\nconst input=await dialog.prompt({\r\n  window:{title:\"Общий запас лечения\"},\r\n  content:`<label>Общий бюджет <input name=\"budget\" type=\"number\" min=\"1\" max=\"9999\" required></label>\r\n    ${list.map(({actor,value,max},index)=>`<label>${escape(actor.name)} (${value}/${max}) <input name=\"p${index}\" type=\"number\" value=\"0\" min=\"0\" max=\"${max-value}\" required></label>`).join(\"\")}`,\r\n  ok:{label:\"Распределить\",callback:(_e,button)=>({\r\n    budget:button.form.elements.budget.valueAsNumber,\r\n    amounts:list.map((_,index)=>button.form.elements[`p${index}`].valueAsNumber),\r\n  })},rejectClose:false\r\n});\r\nif (!input || !Number.isSafeInteger(input.budget) || input.budget<1 || input.budget>9999) return;\r\nconst total=input.amounts.reduce((sum,value)=>sum+value,0);\r\nif (!total || total>input.budget || input.amounts.some((n,i)=>!Number.isSafeInteger(n)||n<0||n>list[i].max-list[i].value))\r\n  return ui.notifications.warn(\"Проверьте бюджет и пределы лечения.\");\r\nlet applied=0;\r\nfor (const [index,{actor,value,max}] of list.entries()) {\r\n  const amount=input.amounts[index];\r\n  const hp=actor.system.attributes?.hp;\r\n  if (!amount || hp?.value!==value || hp.max!==max) continue;\r\n  try { await actor.update({\"system.attributes.hp.value\":value+amount}); applied+=amount; }\r\n  catch {ui.notifications.warn(\"Одно из обновлений не применилось.\");}\r\n}\r\nui.notifications.info(`Восстановлено ${applied} хитов из ${total}, запланированных к распределению.`);\r\n",
+      "sourceHash": "2d49afafb094a06ec8503e17b7a638c9808391ac47bba3742f45d4aa13e42992",
+      "executionInputs": [
+        {
+          "id": "actor",
+          "label": "Персонаж",
+          "type": "uuid",
+          "documentType": "Actor",
+          "required": true
+        },
+        {
+          "id": "amount",
+          "label": "Количество лечения",
+          "type": "number",
+          "required": true,
+          "default": 5,
+          "min": 1,
+          "max": 100000
+        }
+      ],
+      "requiresCanvas": false
     },
     {
       "id": "tablekit-encumbrance-audit",
@@ -3718,14 +3790,14 @@
     },
     {
       "id": "token-visibility",
-      "version": 1,
+      "version": 2,
       "title": "Видимость токенов для игроков",
       "originalTitle": "Set Token Visibility",
       "category": "Токены",
       "description": "Скрывает или показывает выбранные токены игрокам.",
       "details": "Подготовьте группу противников до начала сцены или одновременно раскройте засаду. Управляет штатным флагом скрытия Foundry.",
       "originalDescription": "Set Token Visibility for Foundry VTT.",
-      "instructions": "Выделите нужные токены на сцене и запустите макрос. Выберите значения и подтвердите.",
+      "instructions": "Выделите нужные токены на сцене и запустите макрос. Выберите значения и подтвердите. В Fate Scripts доступны заявленные параметры и привязка UUID; обычный запуск в Foundry сохраняется.",
       "requirements": "Права мастера и открытая сцена. Нужен хотя бы один выделенный токен.",
       "changes": "Меняет флаг скрытия токенов.",
       "system": "universal",
@@ -3735,9 +3807,26 @@
       "path": "src/workshop-macros/visual/token-visibility.js",
       "dependencies": [],
       "repo": "lovedreamer26/fate-scripts",
-      "commit": "2ed148667adb289dcaf38b9d2cad1475bc5f55de",
-      "code": "if (!game.user.isGM) return ui.notifications.warn(\"Эта команда доступна мастеру.\");\nconst scene = canvas.scene;\nif (!canvas.ready || !scene) return ui.notifications.warn(\"Откройте сцену.\");\nconst tokens = canvas.tokens.controlled;\nif (!tokens.length) return ui.notifications.warn(\"Выделите хотя бы один токен.\");\nconst options = await foundry.applications.api.DialogV2.input({\n  window: {title: \"Видимость токенов для игроков\"},\n  content: '<label>Действие <select name=\"action\"><option value=\"hide\">Скрыть</option><option value=\"show\">Показать</option></select></label>',\n  ok: {label: \"Применить\"},\n  rejectClose: false\n});\nif (!options) return;\nif (![\"hide\",\"show\"].includes(options.action)) return;\n\nif (canvas.scene?.id !== scene.id) return ui.notifications.warn(\"Сцена сменилась. Повторите действие.\");\nawait scene.updateEmbeddedDocuments(\"Token\", tokens.map(token => ({_id: token.id, hidden: options.action === \"hide\"})));\nui.notifications.info(`Обновлено токенов: ${tokens.length}`);\n",
-      "sourceHash": "77693bb2797f601a3d4e2abcaf6e0e4f3cdfb16e400da4aeeb3e36078877b912"
+      "commit": "0dfe708a502f1515ee02b57869744c379f7d15b7",
+      "code": "// Fate Context Lite: explicit scope only; legacy invocation below is preserved.\r\nif (typeof scope !== \"undefined\" && scope.fateContext) {\r\n const ctx=scope.fateContext;\r\n if (!game.user.isGM || ctx.worldId!==game.world.id) throw Error(\"Контекст мира или права GM изменились.\");\r\n const token=ctx.documents.token;\r\n await token.update({hidden:ctx.values.hidden});\r\n return JSON.stringify({token:token.uuid,hidden:token.hidden});\r\n}\r\n\r\nif (!game.user.isGM) return ui.notifications.warn(\"Эта команда доступна мастеру.\");\r\nconst scene = canvas.scene;\r\nif (!canvas.ready || !scene) return ui.notifications.warn(\"Откройте сцену.\");\r\nconst tokens = canvas.tokens.controlled;\r\nif (!tokens.length) return ui.notifications.warn(\"Выделите хотя бы один токен.\");\r\nconst options = await foundry.applications.api.DialogV2.input({\r\n  window: {title: \"Видимость токенов для игроков\"},\r\n  content: '<label>Действие <select name=\"action\"><option value=\"hide\">Скрыть</option><option value=\"show\">Показать</option></select></label>',\r\n  ok: {label: \"Применить\"},\r\n  rejectClose: false\r\n});\r\nif (!options) return;\r\nif (![\"hide\",\"show\"].includes(options.action)) return;\r\n\r\nif (canvas.scene?.id !== scene.id) return ui.notifications.warn(\"Сцена сменилась. Повторите действие.\");\r\nawait scene.updateEmbeddedDocuments(\"Token\", tokens.map(token => ({_id: token.id, hidden: options.action === \"hide\"})));\r\nui.notifications.info(`Обновлено токенов: ${tokens.length}`);\r\n",
+      "sourceHash": "47285d5f98dab03092fde46038edc3479250faf16a636b083464279936d21b18",
+      "executionInputs": [
+        {
+          "id": "token",
+          "label": "Токен",
+          "type": "uuid",
+          "documentType": "Token",
+          "required": true
+        },
+        {
+          "id": "hidden",
+          "label": "Скрыть от игроков",
+          "type": "boolean",
+          "required": true,
+          "default": true
+        }
+      ],
+      "requiresCanvas": false
     },
     {
       "id": "token-disposition",
@@ -4017,14 +4106,14 @@
     },
     {
       "id": "scene-darkness",
-      "version": 1,
+      "version": 2,
       "title": "Освещённость сцены",
       "originalTitle": "Set Scene Darkness",
       "category": "Карты и сцены",
       "description": "Устанавливает общую темноту сцены в процентах.",
       "details": "Одна команда для перехода от дня к сумеркам или ночи. Учитывает штатную блокировку изменения темноты.",
       "originalDescription": "Set Scene Darkness for Foundry VTT.",
-      "instructions": "Откройте нужную сцену, запустите макрос и подтвердите выбранные параметры.",
+      "instructions": "Откройте нужную сцену, запустите макрос и подтвердите выбранные параметры. В Fate Scripts доступны заявленные параметры и привязка UUID; обычный запуск в Foundry сохраняется.",
       "requirements": "Права мастера и открытая сцена.",
       "changes": "Изменяет глобальное значение темноты сцены.",
       "system": "universal",
@@ -4034,9 +4123,28 @@
       "path": "src/workshop-macros/visual/scene-darkness.js",
       "dependencies": [],
       "repo": "lovedreamer26/fate-scripts",
-      "commit": "2ed148667adb289dcaf38b9d2cad1475bc5f55de",
-      "code": "if (!game.user.isGM) return ui.notifications.warn(\"Эта команда доступна мастеру.\");\nconst scene = canvas.scene;\nif (!canvas.ready || !scene) return ui.notifications.warn(\"Откройте сцену.\");\nconst options = await foundry.applications.api.DialogV2.input({\n  window: {title: \"Освещённость сцены\"},\n  content: '<label>Темнота от 0 до 100% <input type=\"number\" name=\"percent\" min=\"0\" max=\"100\" value=\"50\" required></label>',\n  ok: {label: \"Применить\"},\n  rejectClose: false\n});\nif (!options) return;\nconst value = Number(options.percent);\nif (!Number.isFinite(value) || value<0 || value>100) return ui.notifications.warn(\"Введите число от 0 до 100.\");\nif (scene.environment.darknessLock) return ui.notifications.warn(\"Темнота этой сцены заблокирована.\");\n\nif (canvas.scene?.id !== scene.id) return ui.notifications.warn(\"Сцена сменилась. Повторите действие.\");\nawait scene.update({\"environment.darknessLevel\": value / 100});\n",
-      "sourceHash": "a36260b09d2c84512bbd863d7d2a8b683e715292c72ebc4aa17063fb27d53ba0"
+      "commit": "0dfe708a502f1515ee02b57869744c379f7d15b7",
+      "code": "// Fate Context Lite: explicit scope only; legacy invocation below is preserved.\r\nif (typeof scope !== \"undefined\" && scope.fateContext) {\r\n const ctx=scope.fateContext;\r\n if (!game.user.isGM || ctx.worldId!==game.world.id) throw Error(\"Контекст мира или права GM изменились.\");\r\n const scene = ctx.documents.scene;\r\n if (scene.environment.darknessLock) throw Error(\"Темнота этой сцены заблокирована.\");\r\n await scene.update({\"environment.darknessLevel\":ctx.values.percent / 100});\r\n return JSON.stringify({scene:scene.uuid,darkness:scene.environment.darknessLevel});\r\n}\r\n\r\nif (!game.user.isGM) return ui.notifications.warn(\"Эта команда доступна мастеру.\");\r\nconst scene = canvas.scene;\r\nif (!canvas.ready || !scene) return ui.notifications.warn(\"Откройте сцену.\");\r\nconst options = await foundry.applications.api.DialogV2.input({\r\n  window: {title: \"Освещённость сцены\"},\r\n  content: '<label>Темнота от 0 до 100% <input type=\"number\" name=\"percent\" min=\"0\" max=\"100\" value=\"50\" required></label>',\r\n  ok: {label: \"Применить\"},\r\n  rejectClose: false\r\n});\r\nif (!options) return;\r\nconst value = Number(options.percent);\r\nif (!Number.isFinite(value) || value<0 || value>100) return ui.notifications.warn(\"Введите число от 0 до 100.\");\r\nif (scene.environment.darknessLock) return ui.notifications.warn(\"Темнота этой сцены заблокирована.\");\r\n\r\nif (canvas.scene?.id !== scene.id) return ui.notifications.warn(\"Сцена сменилась. Повторите действие.\");\r\nawait scene.update({\"environment.darknessLevel\": value / 100});\r\n",
+      "sourceHash": "c8f37b8ad149c2a788f29c4a09e7f154dd084c310362f3eb46b944922bb33e19",
+      "executionInputs": [
+        {
+          "id": "scene",
+          "label": "Сцена",
+          "type": "uuid",
+          "documentType": "Scene",
+          "required": true
+        },
+        {
+          "id": "percent",
+          "label": "Темнота, %",
+          "type": "number",
+          "required": true,
+          "default": 50,
+          "min": 0,
+          "max": 100
+        }
+      ],
+      "requiresCanvas": false
     },
     {
       "id": "scene-global-light",
@@ -5550,5 +5658,5 @@
       "sourceHash": "e05f9c17f50b6630174065d77661a63d11987b79dcd8e7d741abcf11ae911e1e"
     }
   ],
-  "sha256": "40a5105fb3ceacbdfa2c12f1fe361908e9f597cb56bae5fb8376d4e9a5dfa4f1"
+  "sha256": "cf24bdc702f236d490efb9784092a598281a623d4b541dbaf14900b37dfdd9a6"
 }

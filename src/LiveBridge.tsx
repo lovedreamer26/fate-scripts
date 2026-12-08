@@ -1,4 +1,5 @@
 import {useEffect,useState} from "react";
+import {ContextSettings} from "./ExecutionContext";
 import {invoke} from "@tauri-apps/api/core";
 
 type Report = {status?: string; error?: string; stack?: string; result?:unknown; durationMs?:number};
@@ -121,6 +122,7 @@ export function LiveBridge({inline=false}:{inline?:boolean} = {}){
         ? "Foundry прислал другой ID мира. Проверьте открытый мир."
         : "Этот адрес закреплён за другой идентичностью Foundry. Чтобы сменить привязку, сначала отзовите сессию и забудьте идентификатор."}
     </p>}
+    {inline&&["connected","offline"].includes(session.status)&&<ContextSettings identityKey={JSON.stringify([session.origin,session.worldId,session.status])}/>}
     <p role="status">{error}</p>
   </>;
   return inline ? content : <details><summary>Foundry — сессия GM</summary>{content}</details>;
