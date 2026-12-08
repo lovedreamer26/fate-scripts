@@ -1,3 +1,14 @@
+// Fate Context Lite: explicit scope only; legacy invocation below is preserved.
+if (typeof scope !== "undefined" && scope.fateContext) {
+ const ctx=scope.fateContext;
+ if (!game.user.isGM || ctx.worldId!==game.world.id) throw Error("Контекст мира или права GM изменились.");
+ if (game.system.id !== "dnd5e") throw Error("Требуется D&D 5e.");
+ const actor=ctx.documents.actor, id=ctx.values.condition;
+ if (!CONFIG.statusEffects.some(effect=>effect.id===id)) throw Error("Неизвестный идентификатор состояния.");
+ await actor.toggleStatusEffect(id,{active:ctx.values.action==="apply"});
+ return JSON.stringify({actor:actor.uuid,condition:id,active:actor.statuses.has(id)});
+}
+
 if (game.system.id !== "dnd5e") return ui.notifications.warn("Этот макрос предназначен для D&D 5e.");
 if (!game.user.isGM) return ui.notifications.warn("Эта операция доступна мастеру.");
 const actors = [...new Map((canvas.tokens?.controlled ?? [])

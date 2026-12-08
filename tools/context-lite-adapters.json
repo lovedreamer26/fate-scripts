@@ -1,0 +1,130 @@
+[
+  {
+    "id": "temporary-hp-floor",
+    "path": "src/workshop-macros/mechanics/temporary-hp-floor.js",
+    "executionInputs": [
+      {
+        "id": "actor",
+        "label": "Персонаж",
+        "type": "uuid",
+        "documentType": "Actor",
+        "required": true
+      },
+      {
+        "id": "amount",
+        "label": "Минимум временных хитов",
+        "type": "number",
+        "required": true,
+        "default": 5,
+        "min": 1,
+        "max": 100000
+      }
+    ],
+    "requiresCanvas": false
+  },
+  {
+    "id": "batch-condition-control",
+    "path": "src/workshop-macros/mechanics/batch-condition-control.js",
+    "executionInputs": [
+      {
+        "id": "actor",
+        "label": "Персонаж",
+        "type": "uuid",
+        "documentType": "Actor",
+        "required": true
+      },
+      {
+        "id": "condition",
+        "label": "Идентификатор состояния (например prone)",
+        "type": "text",
+        "required": true,
+        "default": "prone"
+      },
+      {
+        "id": "action",
+        "label": "Действие",
+        "type": "select",
+        "required": true,
+        "default": "apply",
+        "options": [
+          {
+            "value": "apply",
+            "label": "Наложить"
+          },
+          {
+            "value": "remove",
+            "label": "Снять"
+          }
+        ]
+      }
+    ],
+    "requiresCanvas": false
+  },
+  {
+    "id": "tablekit-heal-shared-budget",
+    "path": "src/workshop-macros/mechanics/tablekit-heal-shared-budget.js",
+    "executionInputs": [
+      {
+        "id": "actor",
+        "label": "Персонаж",
+        "type": "uuid",
+        "documentType": "Actor",
+        "required": true
+      },
+      {
+        "id": "amount",
+        "label": "Количество лечения",
+        "type": "number",
+        "required": true,
+        "default": 5,
+        "min": 1,
+        "max": 100000
+      }
+    ],
+    "requiresCanvas": false
+  },
+  {
+    "id": "token-visibility",
+    "path": "src/workshop-macros/visual/token-visibility.js",
+    "executionInputs": [
+      {
+        "id": "token",
+        "label": "Токен",
+        "type": "uuid",
+        "documentType": "Token",
+        "required": true
+      },
+      {
+        "id": "hidden",
+        "label": "Скрыть от игроков",
+        "type": "boolean",
+        "required": true,
+        "default": true
+      }
+    ],
+    "requiresCanvas": false
+  },
+  {
+    "id": "scene-darkness",
+    "path": "src/workshop-macros/visual/scene-darkness.js",
+    "executionInputs": [
+      {
+        "id": "scene",
+        "label": "Сцена",
+        "type": "uuid",
+        "documentType": "Scene",
+        "required": true
+      },
+      {
+        "id": "percent",
+        "label": "Темнота, %",
+        "type": "number",
+        "required": true,
+        "default": 50,
+        "min": 0,
+        "max": 100
+      }
+    ],
+    "requiresCanvas": false
+  }
+]

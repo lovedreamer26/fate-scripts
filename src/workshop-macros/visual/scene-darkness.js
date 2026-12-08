@@ -1,3 +1,13 @@
+// Fate Context Lite: explicit scope only; legacy invocation below is preserved.
+if (typeof scope !== "undefined" && scope.fateContext) {
+ const ctx=scope.fateContext;
+ if (!game.user.isGM || ctx.worldId!==game.world.id) throw Error("Контекст мира или права GM изменились.");
+ const scene = ctx.documents.scene;
+ if (scene.environment.darknessLock) throw Error("Темнота этой сцены заблокирована.");
+ await scene.update({"environment.darknessLevel":ctx.values.percent / 100});
+ return JSON.stringify({scene:scene.uuid,darkness:scene.environment.darknessLevel});
+}
+
 if (!game.user.isGM) return ui.notifications.warn("Эта команда доступна мастеру.");
 const scene = canvas.scene;
 if (!canvas.ready || !scene) return ui.notifications.warn("Откройте сцену.");
